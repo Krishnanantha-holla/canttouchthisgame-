@@ -1,0 +1,3725 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>SANDFALL — Living Terrarium &amp; Soundscape</title>
+<style>
+  :root {
+    --bg: #070912;
+    --panel: rgba(14, 17, 29, 0.72);
+    --panel-strong: rgba(18, 22, 38, 0.88);
+    --border: rgba(255, 255, 255, 0.13);
+    --text: #e8ecf8;
+    --muted: #98a2bd;
+    --accent: #ffd166;
+    --radius: 14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+
+  .hud-top {
+    position: fixed;
+    top: 14px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+    gap: 12px;
+    z-index: 10;
+  }
+
+  .chip {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 13px;
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  }
+
+  .brand {
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    font-size: 11px;
+    color: #fff;
+  }
+
+  .brand-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff3b0, #ff6b2b);
+    box-shadow: 0 0 10px rgba(255, 118, 43, 0.85);
+  }
+
+  .stats {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 7px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    white-space: nowrap;
+  }
+
+  .btn:hover {
+    background: var(--panel-strong);
+    border-color: rgba(255, 255, 255, 0.26);
+  }
+
+  .btn:active { transform: translateY(1px); }
+
+  .btn.active {
+    background: rgba(255, 209, 102, 0.18);
+    border-color: rgba(255, 209, 102, 0.65);
+    color: #ffe8a3;
+  }
+
+  .btn.audio-on {
+    background: rgba(102, 235, 178, 0.16);
+    border-color: rgba(102, 235, 178, 0.6);
+    color: #bffce0;
+  }
+
+  .toast {
+    position: fixed;
+    top: 62px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-6px);
+    padding: 7px 14px;
+    background: rgba(18, 22, 36, 0.88);
+    border: 1px solid rgba(255, 209, 102, 0.45);
+    border-radius: 999px;
+    color: #ffe396;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 20;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .dock-wrap {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 20px);
+    z-index: 10;
+  }
+
+  .dock {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+    background: var(--panel);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.48);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .dock::-webkit-scrollbar { display: none; }
+
+  .swatch {
+    appearance: none;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--muted);
+    border-radius: 11px;
+    padding: 6px 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 500;
+    flex-shrink: 0;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+  }
+
+  .swatch:hover {
+    background: rgba(255, 255, 255, 0.10);
+    color: var(--text);
+  }
+
+  .swatch.selected {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    border-color: var(--swatch-col, rgba(255, 255, 255, 0.55));
+    box-shadow: 0 0 14px color-mix(in srgb, var(--swatch-col, #fff) 35%, transparent);
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--swatch-col);
+    box-shadow: 0 0 7px color-mix(in srgb, var(--swatch-col) 65%, transparent);
+    flex-shrink: 0;
+  }
+
+  .kbd {
+    font-family: var(--mono);
+    font-size: 10px;
+    opacity: 0.65;
+  }
+
+  .sep {
+    width: 1px;
+    height: 22px;
+    background: var(--border);
+    flex-shrink: 0;
+    margin: 0 2px;
+  }
+
+  .brush-ctl {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 0 4px;
+    flex-shrink: 0;
+  }
+
+  .brush-ctl input[type="range"] {
+    width: 62px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .audio-hint {
+    position: fixed;
+    bottom: 74px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 5px 12px;
+    background: rgba(12, 15, 26, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    font-size: 11px;
+    color: rgba(232, 236, 248, 0.78);
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+    z-index: 9;
+    white-space: nowrap;
+  }
+
+  .audio-hint.hidden { opacity: 0; }
+
+  .help-modal {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5, 7, 14, 0.56);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index: 30;
+    padding: 16px;
+  }
+
+  .help-modal.open { display: flex; }
+
+  .help-card {
+    width: min(460px, 100%);
+    background: rgba(16, 20, 34, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 18px;
+    padding: 20px 22px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  .help-card h2 {
+    margin: 0 0 12px;
+    font-size: 14px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #ffe396;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .help-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 14px;
+    color: var(--muted);
+  }
+
+  .help-grid code {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.08);
+    padding: 1px 6px;
+    border-radius: 6px;
+    justify-self: start;
+  }
+
+  body.earth-blaster {
+    --panel: rgba(6, 16, 36, 0.78);
+    --panel-strong: rgba(10, 24, 52, 0.92);
+    --border: rgba(76, 242, 255, 0.28);
+    --accent: #4cf2ff;
+  }
+
+  body.earth-blaster .brand-dot {
+    background: radial-gradient(circle at 35% 35%, #e8fbff, #1aa3ff);
+    box-shadow: 0 0 12px rgba(76, 242, 255, 0.95);
+  }
+
+  @media (max-width: 720px) {
+    .hud-top { top: 8px; left: 8px; right: 8px; }
+    .chip { padding: 6px 10px; }
+    .stats { display: none; }
+    .btn { padding: 6px 9px; font-size: 11px; }
+    .swatch span.name, .swatch .kbd { display: none; }
+    .swatch { padding: 7px 8px; }
+    .dock-wrap { bottom: 8px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="SANDFALL interactive terrarium"></canvas>
+
+<div class="hud-top">
+  <div class="chip">
+    <span class="brand-dot"></span>
+    <span class="brand">SANDFALL</span>
+    <span class="stats" id="stats">Volcanic Oasis · Twilight · Clear · 60 fps</span>
+  </div>
+  <div class="top-actions">
+    <button class="btn" id="btn-audio" title="Toggle WebAudio soundscape (M)">Sound Off</button>
+    <button class="btn" id="btn-weather" title="Cycle weather (R)">Clear</button>
+    <button class="btn" id="btn-theme" title="Cycle sky theme (T)">Twilight</button>
+    <button class="btn" id="btn-cycle" title="Toggle Day/Night auto-cycle (D)">Cycle</button>
+    <button class="btn" id="btn-preset" title="Next diorama preset (N)">Oasis</button>
+    <button class="btn" id="btn-lightning" title="Strike lightning (L)">Bolt</button>
+    <button class="btn" id="btn-meteor" title="Launch blazing meteor (E)">Meteor</button>
+    <button class="btn" id="btn-moon" title="Drop the Moon from orbit (U)">Moondrop</button>
+    <button class="btn" id="btn-pause" title="Pause / Resume (P)">Pause</button>
+    <button class="btn" id="btn-save" title="Save scene to browser storage (K)">Save</button>
+    <button class="btn" id="btn-load" title="Load saved scene (O)">Load</button>
+    <button class="btn" id="btn-png" title="Download PNG snapshot (S)">PNG</button>
+    <button class="btn" id="btn-clear" title="Clear canvas (C)">Clear</button>
+    <button class="btn" id="btn-help" title="Controls &amp; shortcuts (H)">?</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="audio-hint" id="audio-hint">Click anywhere or press <strong>M</strong> to wake the ambient soundscape (rain, thunder, fireworks, meteor, night chimes)</div>
+
+<div class="dock-wrap">
+  <div class="dock" id="palette"></div>
+</div>
+
+<div class="help-modal" id="help-modal" role="dialog" aria-modal="true" aria-label="Controls">
+  <div class="help-card">
+    <h2>
+      <span>SANDFALL Controls</span>
+      <button class="btn" id="btn-help-close">Close</button>
+    </h2>
+    <div class="help-grid">
+      <code>Left drag</code><span>Paint active element or swirl Vortex</span>
+      <code>Right drag</code><span>Erase (also removes emitters)</span>
+      <code>Wheel</code><span>Resize brush radius</span>
+      <code>1–0, I, G, X</code><span>Elements / Ice / Glass / Erase</span>
+      <code>F / V / B</code><span>Firework rockets / Vortex / Orbital Blaster</span>
+      <code>E / U / L</code><span>Meteor strike / Moondrop / Lightning bolt</span>
+      <code>D / T</code><span>Day–Night cycle / Sky (incl. Earth Blaster)</span>
+      <code>R / N</code><span>Weather / Preset (incl. Earth Planet)</span>
+      <code>M</code><span>Toggle WebAudio soundscape</span>
+      <code>P / .</code><span>Pause / single-step simulation</span>
+      <code>K / O / S</code><span>Save / Load scene / Download PNG</span>
+      <code>Tab / C / H</code><span>Cycle brush / Clear / Toggle help</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // -------------------------------------------------------------------------
+  // Constants & Element Definitions
+  // -------------------------------------------------------------------------
+  const EMPTY = 0, SAND = 1, WATER = 2, STONE = 3, WOOD = 4, FIRE = 5,
+        SMOKE = 6, STEAM = 7, LAVA = 8, OBSIDIAN = 9, OIL = 10, ACID = 11,
+        POWDER = 12, PLANT = 13, SEED = 14, ICE = 15, GLASS = 16,
+        FLOWER = 17, SPARK = 18, ASH = 19;
+
+  // Virtual tool IDs (never written directly into the grid)
+  const TOOL_FIREWORK = 100, TOOL_VORTEX = 101, TOOL_BLASTER = 102;
+
+  // Higher density sinks through lower density
+  const DENSITY = new Int16Array([
+    0, 90, 50, 255, 255, -15, -25, -20, 65, 255, 30, 55, 85, 255, 80, 255, 255, 255, -10, 40
+  ]);
+
+  const IS_FLAMMABLE = new Uint8Array(20);
+  [WOOD, OIL, PLANT, SEED, FLOWER].forEach(m => { IS_FLAMMABLE[m] = 1; });
+
+  const IS_ACID_MELT = new Uint8Array(20);
+  [SAND, STONE, WOOD, PLANT, SEED, FLOWER, ICE, POWDER, ASH].forEach(m => { IS_ACID_MELT[m] = 1; });
+
+  const IS_STATIC = new Uint8Array(20);
+  [STONE, WOOD, OBSIDIAN, PLANT, ICE, GLASS, FLOWER].forEach(m => { IS_STATIC[m] = 1; });
+
+  const IS_GROUND = new Uint8Array(20);
+  [SAND, STONE, WOOD, OBSIDIAN, GLASS, ICE, ASH].forEach(m => { IS_GROUND[m] = 1; });
+
+  const IS_SWIRLABLE = new Uint8Array(20);
+  [SAND, WATER, OIL, ACID, POWDER, SEED, FIRE, SMOKE, STEAM, LAVA, SPARK, ASH].forEach(m => { IS_SWIRLABLE[m] = 1; });
+
+  const FIREWORK_COLORS = [
+    [255, 110, 199], [255, 209, 102], [114, 239, 221],
+    [199, 125, 255], [255, 159, 67],  [144, 224, 239],
+  ];
+
+  const BRUSH_PALETTE = [
+    { id: SAND,          key: "1", name: "Sand",     hex: "#e5c168" },
+    { id: WATER,         key: "2", name: "Water",    hex: "#2fa4e7" },
+    { id: STONE,         key: "3", name: "Stone",    hex: "#8c929c" },
+    { id: WOOD,          key: "4", name: "Wood",     hex: "#9a6338" },
+    { id: FIRE,          key: "5", name: "Fire",     hex: "#ff6b2b" },
+    { id: LAVA,          key: "6", name: "Lava",     hex: "#ff3e14" },
+    { id: OIL,           key: "7", name: "Oil",      hex: "#6e5c4a" },
+    { id: ACID,          key: "8", name: "Acid",     hex: "#62ff3b" },
+    { id: POWDER,        key: "9", name: "Powder",   hex: "#766f79" },
+    { id: SEED,          key: "0", name: "Seed",     hex: "#6ad15b" },
+    { id: ICE,           key: "i", name: "Ice",      hex: "#9ce5ff" },
+    { id: GLASS,         key: "g", name: "Glass",    hex: "#c5eef5" },
+    { id: TOOL_FIREWORK, key: "f", name: "Firework", hex: "#ff88dc" },
+    { id: TOOL_VORTEX,   key: "v", name: "Vortex",   hex: "#72f2eb" },
+    { id: TOOL_BLASTER,  key: "b", name: "Blaster",  hex: "#4cf2ff" },
+    { id: EMPTY,         key: "x", name: "Erase",    hex: "#525866" },
+  ];
+
+  const PRESET_NAMES = ["Volcanic Oasis", "Acid Cavern", "Alchemist Hourglass", "Empty Sky", "Earth Planet"];
+  const PRESET_SHORT = ["Oasis", "Cavern", "Hourglass", "Empty", "Earth"];
+  const WEATHER_NAMES = ["Clear", "Rain", "Storm"];
+
+  const SKY_THEMES = [
+    { name: "Twilight",      zen: [14, 18, 42],  mid: [42, 36, 76],   hor: [128, 72, 92],  starChance: 0.016, body: [248, 226, 192], glow: 1.0,  nightChimes: true,  nebula: false },
+    { name: "Daylight",      zen: [44, 112, 196],mid: [102, 168, 232],hor: [196, 228, 250],starChance: 0.0,   body: [255, 246, 200], glow: 0.45, nightChimes: false, nebula: false },
+    { name: "Sunset",        zen: [26, 20, 58],  mid: [140, 54, 78],  hor: [238, 134, 70], starChance: 0.006, body: [255, 196, 110], glow: 0.85, nightChimes: true,  nebula: false },
+    { name: "Midnight",      zen: [5, 9, 21],    mid: [13, 24, 46],   hor: [26, 46, 72],   starChance: 0.028, body: [216, 232, 255], glow: 1.25, nightChimes: true,  nebula: false },
+    { name: "Earth Blaster", zen: [2, 4, 12],    mid: [6, 22, 54],    hor: [32, 168, 238], starChance: 0.036, body: [176, 236, 255], glow: 1.45, nightChimes: true,  nebula: true  },
+  ];
+
+  const FLOWER_COLORS = [
+    [242, 100, 125], [255, 209, 102], [200, 150, 255], [255, 150, 100], [255, 237, 245]
+  ];
+  const FISH_PALETTE = [
+    ["#ff8c42", "#ffd166"], ["#ff5d8f", "#ffc2d4"], ["#f8f9fa", "#ff6b35"], ["#5ce1e6", "#b8f2e6"]
+  ];
+  const BIRD_COLORS = ["#1b1f33", "#2d334c", "#3b2b38", "#e8eef8"];
+
+  const SAVE_KEY = "sandfall_browser_scene_v1";
+
+  // Helper: pack RGBA for little-endian Uint32 ImageData buffer
+  function abgr(r, g, b) {
+    if (r < 0) r = 0; else if (r > 255) r = 255;
+    if (g < 0) g = 0; else if (g > 255) g = 255;
+    if (b < 0) b = 0; else if (b > 255) b = 255;
+    return 0xff000000 | (b << 16) | (g << 8) | r;
+  }
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  // -------------------------------------------------------------------------
+  // Procedural WebAudio Ambient Soundscape
+  // -------------------------------------------------------------------------
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.enabled = false;
+      this.master = null;
+      this.rainGain = null;
+      this.windGain = null;
+      this.windFilter = null;
+      this.rumbleGain = null;
+      this.noiseBuf = null;
+      this.pinkBuf = null;
+      this.delayNode = null;
+      this.lastBoom = 0;
+      this.lastHiss = 0;
+      this.lastAcid = 0;
+      this.lastChime = 0;
+      this.lastCrackle = 0;
+      this.lastDrip = 0;
+    }
+
+    _makeNoiseBuffer(ctx, seconds, kind) {
+      const len = Math.floor(ctx.sampleRate * seconds);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      if (kind === "white") {
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      } else if (kind === "pink") {
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + w * 0.0555179;
+          b1 = 0.99332 * b1 + w * 0.0750759;
+          b2 = 0.96900 * b2 + w * 0.1538520;
+          b3 = 0.86650 * b3 + w * 0.3104856;
+          b4 = 0.55000 * b4 + w * 0.5329522;
+          b5 = -0.7616 * b5 - w * 0.0168980;
+          data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.045;
+          b6 = w * 0.115926;
+        }
+      } else {
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          last = (last + 0.02 * w) / 1.02;
+          data[i] = last * 2.8;
+        }
+      }
+      return buf;
+    }
+
+    init() {
+      if (this.ctx) return true;
+      const AC = typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext);
+      if (!AC) return false;
+      const ctx = new AC();
+      this.ctx = ctx;
+
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 18;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.01;
+      comp.release.value = 0.25;
+
+      const master = ctx.createGain();
+      master.gain.value = 0.0;
+      master.connect(comp);
+      comp.connect(ctx.destination);
+      this.master = master;
+
+      // Soft echo bus for firefly night chimes
+      const delay = ctx.createDelay(1.0);
+      delay.delayTime.value = 0.38;
+      const fb = ctx.createGain();
+      fb.gain.value = 0.36;
+      const damp = ctx.createBiquadFilter();
+      damp.type = "lowpass";
+      damp.frequency.value = 2600;
+      delay.connect(damp);
+      damp.connect(fb);
+      fb.connect(delay);
+      const delayOut = ctx.createGain();
+      delayOut.gain.value = 0.38;
+      damp.connect(delayOut);
+      delayOut.connect(master);
+      this.delayNode = delay;
+
+      this.noiseBuf = this._makeNoiseBuffer(ctx, 2.5, "white");
+      this.pinkBuf = this._makeNoiseBuffer(ctx, 4.0, "pink");
+      const brownBuf = this._makeNoiseBuffer(ctx, 4.0, "brown");
+
+      // Rain patter bed
+      const rainSrc = ctx.createBufferSource();
+      rainSrc.buffer = this.pinkBuf;
+      rainSrc.loop = true;
+      const rainBP = ctx.createBiquadFilter();
+      rainBP.type = "bandpass";
+      rainBP.frequency.value = 1450;
+      rainBP.Q.value = 0.55;
+      const rainGain = ctx.createGain();
+      rainGain.gain.value = 0.0;
+      rainSrc.connect(rainBP);
+      rainBP.connect(rainGain);
+      rainGain.connect(master);
+      rainSrc.start();
+      this.rainGain = rainGain;
+
+      // Wind swell bed
+      const windSrc = ctx.createBufferSource();
+      windSrc.buffer = brownBuf;
+      windSrc.loop = true;
+      const windFilter = ctx.createBiquadFilter();
+      windFilter.type = "lowpass";
+      windFilter.frequency.value = 240;
+      windFilter.Q.value = 1.4;
+      const windGain = ctx.createGain();
+      windGain.gain.value = 0.0;
+      windSrc.connect(windFilter);
+      windFilter.connect(windGain);
+      windGain.connect(master);
+      windSrc.start();
+      this.windFilter = windFilter;
+      this.windGain = windGain;
+
+      // Warm distant magma rumble
+      const lavaSrc = ctx.createBufferSource();
+      lavaSrc.buffer = brownBuf;
+      lavaSrc.loop = true;
+      const lavaLP = ctx.createBiquadFilter();
+      lavaLP.type = "lowpass";
+      lavaLP.frequency.value = 110;
+      const rumbleGain = ctx.createGain();
+      rumbleGain.gain.value = 0.0;
+      lavaSrc.connect(lavaLP);
+      lavaLP.connect(rumbleGain);
+      rumbleGain.connect(master);
+      lavaSrc.start();
+      this.rumbleGain = rumbleGain;
+      return true;
+    }
+
+    setEnabled(on) {
+      if (on && !this.init()) return false;
+      this.enabled = !!on;
+      if (!this.ctx) return false;
+      const now = this.ctx.currentTime;
+      if (on && this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setTargetAtTime(on ? 0.65 : 0.0, now, on ? 0.18 : 0.12);
+      return this.enabled;
+    }
+
+    updateAmbience(stats, weather, wind, nightChimes) {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+
+      // Rain hiss target
+      const rainTarget = weather === 0 ? 0.0 : (weather === 1 ? 0.42 : 0.82);
+      this.rainGain.gain.setTargetAtTime(rainTarget, now, 0.45);
+
+      // Wind follows oscillating breeze & weather intensity
+      const windMag = Math.min(1.5, Math.abs(wind));
+      const windTarget = 0.05 + windMag * (weather === 2 ? 0.24 : 0.14);
+      this.windGain.gain.setTargetAtTime(windTarget, now, 0.4);
+      this.windFilter.frequency.setTargetAtTime(190 + windMag * 260, now, 0.4);
+
+      // Magma rumble
+      const lavaNorm = Math.min(1.0, stats.lava / 180);
+      this.rumbleGain.gain.setTargetAtTime(lavaNorm * 0.26, now, 0.5);
+
+      // Random soft raindrop plinks hitting lagoon
+      if (weather >= 1 && stats.water > 40 && now - this.lastDrip > (weather === 2 ? 0.14 : 0.28)) {
+        if (Math.random() < 0.45) {
+          this.lastDrip = now;
+          this._playDroplet();
+        }
+      }
+
+      // Fire & lava crackle pops
+      const heat = stats.fire + stats.lava * 0.35;
+      if (heat > 12 && now - this.lastCrackle > 0.09) {
+        if (Math.random() < Math.min(0.65, heat / 260)) {
+          this.lastCrackle = now;
+          this._playCrackle();
+        }
+      }
+
+      // Soft glassy pentatonic chimes for fireflies at twilight/sunset/midnight
+      if (nightChimes && stats.fireflies > 0 && now - this.lastChime > 1.8) {
+        if (Math.random() < 0.26) {
+          this.lastChime = now;
+          this._playChime();
+        }
+      }
+    }
+
+    _playDroplet() {
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const f = 920 + Math.random() * 1450;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.45, now + 0.045);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.014 + Math.random() * 0.014, now + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.095);
+    }
+
+    _playCrackle() {
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = 1800 + Math.random() * 3200;
+      bp.Q.value = 3.5;
+      const g = ctx.createGain();
+      const amp = 0.03 + Math.random() * 0.05;
+      g.gain.setValueAtTime(amp, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.018 + Math.random() * 0.025);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      src.start(now, Math.random() * 1.8, 0.05);
+    }
+
+    _playChime() {
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+      const freq = notes[Math.floor(Math.random() * notes.length)];
+      const osc = ctx.createOscillator();
+      const over = ctx.createOscillator();
+      const g = ctx.createGain();
+      const g2 = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      over.type = "triangle";
+      over.frequency.value = freq * 2.0;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.042, now + 0.035);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+      g2.gain.setValueAtTime(0.0001, now);
+      g2.gain.linearRampToValueAtTime(0.008, now + 0.02);
+      g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+      osc.connect(g);
+      over.connect(g2);
+      g.connect(this.master);
+      g.connect(this.delayNode);
+      g2.connect(this.master);
+      osc.start(now);
+      over.start(now);
+      osc.stop(now + 2.7);
+      over.stop(now + 1.0);
+    }
+
+    playThunder() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      // Sharp crack
+      const crack = ctx.createBufferSource();
+      crack.buffer = this.noiseBuf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = "bandpass";
+      hp.frequency.setValueAtTime(1400, now);
+      hp.frequency.exponentialRampToValueAtTime(220, now + 0.45);
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(0.45, now);
+      cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+      crack.connect(hp);
+      hp.connect(cg);
+      cg.connect(this.master);
+      crack.start(now, Math.random() * 0.5, 0.55);
+
+      // Deep rolling rumble
+      const roll = ctx.createBufferSource();
+      roll.buffer = this.pinkBuf;
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(340, now + 0.05);
+      lp.frequency.exponentialRampToValueAtTime(75, now + 2.9);
+      const rg = ctx.createGain();
+      rg.gain.setValueAtTime(0.001, now);
+      rg.gain.linearRampToValueAtTime(0.95, now + 0.14);
+      rg.gain.exponentialRampToValueAtTime(0.0001, now + 3.0);
+      roll.connect(lp);
+      lp.connect(rg);
+      rg.connect(this.master);
+      roll.start(now, 0, 3.1);
+    }
+
+    playExplosion() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      const now = this.ctx.currentTime;
+      if (now - this.lastBoom < 0.09) return;
+      this.lastBoom = now;
+      const ctx = this.ctx;
+
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(115, now);
+      osc.frequency.exponentialRampToValueAtTime(28, now + 0.36);
+      og.gain.setValueAtTime(0.42, now);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+      osc.connect(og);
+      og.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.4);
+
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(1200, now);
+      lp.frequency.exponentialRampToValueAtTime(140, now + 0.55);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.38, now);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.58);
+      n.connect(lp);
+      lp.connect(ng);
+      ng.connect(this.master);
+      n.start(now, Math.random() * 0.5, 0.6);
+    }
+
+    playSteamHiss() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      const now = this.ctx.currentTime;
+      if (now - this.lastHiss < 0.16) return;
+      this.lastHiss = now;
+      const ctx = this.ctx;
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = 3400 + Math.random() * 900;
+      bp.Q.value = 1.6;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.055, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      n.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      n.start(now, Math.random(), 0.24);
+    }
+
+    playAcidFizz() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      const now = this.ctx.currentTime;
+      if (now - this.lastAcid < 0.18) return;
+      this.lastAcid = now;
+      const ctx = this.ctx;
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 4600;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.032, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+      n.connect(hp);
+      hp.connect(g);
+      g.connect(this.master);
+      n.start(now, Math.random(), 0.12);
+    }
+
+    playFireworkLaunch() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520 + Math.random() * 140, now);
+      osc.frequency.exponentialRampToValueAtTime(1450 + Math.random() * 350, now + 0.55);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.032, now + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.62);
+    }
+
+    playFireworkBurst() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(900 + Math.random() * 600, now);
+      bp.frequency.exponentialRampToValueAtTime(220, now + 0.65);
+      bp.Q.value = 0.8;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.26, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+      n.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      g.connect(this.delayNode);
+      n.start(now, Math.random() * 0.4, 0.75);
+      // Sparkling tail pops
+      for (let k = 0; k < 4; k++) {
+        const dt = 0.12 + k * 0.09 + Math.random() * 0.06;
+        const p = ctx.createBufferSource();
+        p.buffer = this.noiseBuf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.value = 2800 + Math.random() * 1400;
+        const pg = ctx.createGain();
+        pg.gain.setValueAtTime(0.045, now + dt);
+        pg.gain.exponentialRampToValueAtTime(0.0001, now + dt + 0.05);
+        p.connect(hp);
+        hp.connect(pg);
+        pg.connect(this.master);
+        p.start(now + dt, Math.random(), 0.06);
+      }
+    }
+
+    playMeteorImpact() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(95, now);
+      osc.frequency.exponentialRampToValueAtTime(22, now + 0.9);
+      og.gain.setValueAtTime(0.7, now);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 1.0);
+      osc.connect(og);
+      og.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 1.05);
+
+      const n = ctx.createBufferSource();
+      n.buffer = this.pinkBuf;
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(880, now);
+      lp.frequency.exponentialRampToValueAtTime(65, now + 1.9);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.95, now);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 2.0);
+      n.connect(lp);
+      lp.connect(ng);
+      ng.connect(this.master);
+      n.start(now, 0, 2.1);
+    }
+
+    playMeteorWhoosh() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(1600, now);
+      bp.frequency.exponentialRampToValueAtTime(240, now + 0.75);
+      bp.Q.value = 1.8;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.22, now + 0.3);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+      n.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      n.start(now, Math.random() * 0.5, 0.85);
+    }
+
+    playLaserPulse() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      const now = this.ctx.currentTime;
+      if (this.lastLaser && now - this.lastLaser < 0.07) return;
+      this.lastLaser = now;
+      const ctx = this.ctx;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sawtooth";
+      const base = 150 + Math.random() * 45;
+      osc.frequency.setValueAtTime(base * 2.2, now);
+      osc.frequency.exponentialRampToValueAtTime(base, now + 0.085);
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = 1150;
+      bp.Q.value = 1.6;
+      g.gain.setValueAtTime(0.085, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.10);
+    }
+
+    playMoonCall() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      // Haunting celestial descending fifth drone as the Moon breaks orbit
+      [196.0, 293.66].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 2.1);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.12 : 0.06, now + 0.25);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+        osc.connect(g);
+        g.connect(this.delayNode);
+        g.connect(this.master);
+        osc.start(now);
+        osc.stop(now + 2.3);
+      });
+    }
+
+    playMoonImpact() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      // Monumental sub-bass seismic wave
+      const sub = ctx.createOscillator();
+      const sg = ctx.createGain();
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(84, now);
+      sub.frequency.exponentialRampToValueAtTime(19, now + 1.8);
+      sg.gain.setValueAtTime(0.85, now);
+      sg.gain.exponentialRampToValueAtTime(0.0001, now + 2.0);
+      sub.connect(sg);
+      sg.connect(this.master);
+      sub.start(now);
+      sub.stop(now + 2.1);
+
+      // Rolling tidal debris rumble
+      const r = ctx.createBufferSource();
+      r.buffer = this.pinkBuf;
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(980, now);
+      lp.frequency.exponentialRampToValueAtTime(52, now + 3.2);
+      const rg = ctx.createGain();
+      rg.gain.setValueAtTime(1.0, now);
+      rg.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
+      r.connect(lp);
+      lp.connect(rg);
+      rg.connect(this.master);
+      r.start(now, 0, 3.5);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Falling-Sand & Ecosystem Simulation Engine
+  // -------------------------------------------------------------------------
+  class SandWorld {
+    constructor(width, height, hooks = {}) {
+      this.w = width;
+      this.h = height;
+      const n = width * height;
+      this.mat = new Uint8Array(n);
+      this.life = new Uint8Array(n);
+      this.var = new Uint8Array(n);
+      this.stamp = new Uint8Array(n);
+      this.tick = 0;
+      this.presetIdx = 0;
+      this.weather = 0;
+      this.wind = 0;
+      this.emitters = [];
+      this.bolts = [];
+      this.ripples = [];
+      this.fireworks = [];
+      this.burstParts = [];
+      this.meteors = [];
+      this.moons = [];
+      this.shootingStars = [];
+      this.fishTrails = [];
+      this.vortexPos = null;
+      this.laserBeam = null;
+      this.satellites = [];
+      this.clouds = [];
+      this.birds = [];
+      this.fish = [];
+      this.ants = [];
+      this.fireflies = [];
+      this.flashFrames = 0;
+      this.skyFlashCol = null;
+      this.shake = 0;
+      this.particleCount = 0;
+      this.lavaCount = 0;
+      this.fireCount = 0;
+      this.waterCount = 0;
+      this.hooks = hooks; // { onThunder, onExplosion, onHiss, onFizz, onFireworkLaunch, onFireworkBurst, onMeteorWhoosh, onMeteorImpact }
+      this._initClouds();
+    }
+
+    clear() {
+      this.mat.fill(0);
+      this.life.fill(0);
+      this.var.fill(0);
+      this.emitters = [];
+      this.bolts = [];
+      this.ripples = [];
+      this.fireworks = [];
+      this.burstParts = [];
+      this.meteors = [];
+      this.moons = [];
+      this.shootingStars = [];
+      this.fishTrails = [];
+      this.vortexPos = null;
+      this.laserBeam = null;
+      this.satellites = [];
+      this.birds = [];
+      this.fish = [];
+      this.ants = [];
+      this.fireflies = [];
+      this.flashFrames = 0;
+      this.skyFlashCol = null;
+      this.shake = 0;
+      this.particleCount = 0;
+      this.lavaCount = 0;
+      this.fireCount = 0;
+      this.waterCount = 0;
+    }
+
+    randInt(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+    pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+    setCell(x, y, m, lf = null) {
+      if (x < 0 || x >= this.w || y < 0 || y >= this.h) return;
+      const i = y * this.w + x;
+      this.mat[i] = m;
+      if (lf === null) {
+        if (m === FIRE) lf = this.randInt(24, 52);
+        else if (m === SMOKE) lf = this.randInt(60, 145);
+        else if (m === STEAM) lf = this.randInt(90, 210);
+        else if (m === ACID) lf = this.randInt(130, 230);
+        else if (m === SPARK) lf = this.randInt(10, 24);
+        else if (m === SEED) lf = this.randInt(0, 40);
+        else if (m === PLANT) lf = this.randInt(14, 48);
+        else if (m === FLOWER) lf = Math.floor(Math.random() * FLOWER_COLORS.length);
+        else lf = 0;
+      }
+      this.life[i] = lf;
+      this.var[i] = Math.floor(Math.random() * 256);
+    }
+
+    swap(a, b) {
+      const m = this.mat, l = this.life, v = this.var, s = this.stamp;
+      const tm = m[a]; m[a] = m[b]; m[b] = tm;
+      const tl = l[a]; l[a] = l[b]; l[b] = tl;
+      const tv = v[a]; v[a] = v[b]; v[b] = tv;
+      s[a] = 1; s[b] = 1;
+    }
+
+    paintCircle(cx, cy, r, m) {
+      const r2 = r * r;
+      const w = this.w, h = this.h;
+      if (m === EMPTY) {
+        this.emitters = this.emitters.filter(e => (e.x - cx) ** 2 + (e.y - cy) ** 2 > r2);
+      }
+      const scatter = (
+        m === SAND || m === WATER || m === OIL || m === ACID ||
+        m === POWDER || m === SEED || m === FIRE || m === LAVA
+      );
+      for (let dy = -r; dy <= r; dy++) {
+        const y = cy + dy;
+        if (y < 0 || y >= h) continue;
+        for (let dx = -r; dx <= r; dx++) {
+          const x = cx + dx;
+          if (x < 0 || x >= w || dx * dx + dy * dy > r2) continue;
+          if (scatter && r > 1 && Math.random() > 0.62) continue;
+          const cur = this.mat[y * w + x];
+          if (m === EMPTY || cur === EMPTY || m === FIRE || m === LAVA || m === ACID || IS_STATIC[m]) {
+            this.setCell(x, y, m);
+          }
+        }
+      }
+      if (m === WATER && Math.random() < 0.14) {
+        this.ripples.push({ x: cx, y: cy, r: 1, maxR: 8 + r * 2, life: 1.0, col: "155,228,255" });
+      }
+      this.startle(cx, cy, 18);
+    }
+
+    paintLine(x0, y0, x1, y1, r, m) {
+      const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        this.paintCircle(Math.round(lerp(x0, x1, t)), Math.round(lerp(y0, y1, t)), r, m);
+      }
+    }
+
+    explode(cx, cy, rad = 8) {
+      const w = this.w, h = this.h, mat = this.mat, r2 = rad * rad;
+      for (let dy = -rad; dy <= rad; dy++) {
+        const y = cy + dy;
+        if (y < 0 || y >= h - 1) continue;
+        for (let dx = -rad; dx <= rad; dx++) {
+          const x = cx + dx;
+          if (x < 0 || x >= w) continue;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > r2) continue;
+          const i = y * w + x;
+          const m = mat[i];
+          if (m === GLASS || m === OBSIDIAN) {
+            if (d2 <= 6 && Math.random() < 0.25) this.setCell(x, y, SPARK);
+            continue;
+          }
+          if (m === POWDER && d2 > 2) {
+            this.setCell(x, y, FIRE, this.randInt(25, 48));
+            continue;
+          }
+          if (m === STONE && d2 > r2 * 0.45) continue;
+          if (d2 <= r2 * 0.55) {
+            const roll = Math.random();
+            if (roll < 0.50) this.setCell(x, y, FIRE, this.randInt(20, 44));
+            else if (roll < 0.78) this.setCell(x, y, SPARK, this.randInt(10, 24));
+            else this.setCell(x, y, SMOKE, this.randInt(60, 120));
+          } else if (m === WATER) {
+            this.setCell(x, y, STEAM, this.randInt(90, 160));
+          } else if (m === EMPTY || IS_FLAMMABLE[m]) {
+            if (Math.random() < 0.65) this.setCell(x, y, Math.random() < 0.5 ? SMOKE : FIRE);
+          }
+        }
+      }
+      this.shake = Math.min(10, this.shake + 4.5);
+      this.ripples.push({ x: cx, y: cy, r: 2, maxR: rad * 3.4, life: 1.0, col: "255,190,95" });
+      this.startle(cx, cy, rad * 4.5);
+      if (this.hooks.onExplosion) this.hooks.onExplosion();
+    }
+
+    strikeLightning(targetX = null) {
+      const w = this.w, h = this.h, mat = this.mat;
+      let x = targetX === null ? this.randInt(Math.floor(w * 0.14), Math.floor(w * 0.86)) : Math.max(3, Math.min(w - 4, Math.floor(targetX)));
+      const pts = [[x, 0]];
+      let branched = false;
+      let y = 0;
+
+      while (y < h - 1) {
+        let bestPull = 0;
+        for (let dx = -8; dx <= 8; dx++) {
+          const tx = x + dx;
+          if (tx >= 1 && tx < w - 1 && y + 4 < h && mat[(y + 4) * w + tx] !== EMPTY) {
+            if (bestPull === 0 || Math.abs(dx) < Math.abs(bestPull)) bestPull = dx;
+          }
+        }
+        let step = this.pick([-3, -2, -1, 0, 1, 2, 3]);
+        if (bestPull && Math.random() < 0.35) step += bestPull > 0 ? 1 : -1;
+        x = Math.max(2, Math.min(w - 3, x + step));
+        y = Math.min(h - 1, y + this.randInt(2, 4));
+        pts.push([x, y]);
+
+        if (!branched && y > h * 0.22 && y < h * 0.65 && Math.random() < 0.26) {
+          branched = true;
+          let bx = x, by = y;
+          const bpts = [[bx, by]];
+          const segs = this.randInt(6, 12);
+          for (let s = 0; s < segs; s++) {
+            bx = Math.max(2, Math.min(w - 3, bx + this.pick([-3, -2, 2, 3])));
+            by = Math.min(h - 1, by + this.randInt(2, 3));
+            bpts.push([bx, by]);
+            if (mat[by * w + bx] !== EMPTY) break;
+          }
+          this.bolts.push({ pts: bpts, ttl: 10, maxTtl: 10, main: false });
+        }
+
+        const hit = mat[y * w + x];
+        if (hit !== EMPTY && hit !== SMOKE && hit !== STEAM && hit !== FIRE && hit !== SPARK) {
+          this._lightningImpact(x, y);
+          break;
+        }
+      }
+
+      const end = pts[pts.length - 1];
+      this.bolts.push({ pts, ttl: 14, maxTtl: 14, main: true });
+      this.ripples.push({ x: end[0], y: end[1], r: 2, maxR: 26, life: 1.0, col: "160,232,255" });
+      this.flashFrames = 6;
+      this.shake = Math.min(9, this.shake + 3.2);
+      this.startle(end[0], end[1], 44);
+      if (this.hooks.onThunder) this.hooks.onThunder();
+    }
+
+    _lightningImpact(cx, cy) {
+      const w = this.w, h = this.h, mat = this.mat;
+      for (let dy = -5; dy <= 5; dy++) {
+        const y = cy + dy;
+        if (y < 0 || y >= h) continue;
+        for (let dx = -5; dx <= 5; dx++) {
+          const x = cx + dx;
+          if (x < 0 || x >= w) continue;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 26) continue;
+          const m = mat[y * w + x];
+          if (m === SAND && d2 <= 14) this.setCell(x, y, GLASS);
+          else if (m === POWDER) this.explode(x, y, 9);
+          else if (m === WATER && d2 <= 16) this.setCell(x, y, STEAM, this.randInt(100, 190));
+          else if (IS_FLAMMABLE[m] && Math.random() < 0.8) this.setCell(x, y, FIRE, this.randInt(35, 65));
+          else if (m === EMPTY && d2 <= 10 && Math.random() < 0.55) this.setCell(x, y, SPARK, this.randInt(12, 24));
+          else if (m === ICE && d2 <= 16) this.setCell(x, y, WATER);
+        }
+      }
+    }
+
+    _initClouds() {
+      this.clouds = [];
+      const count = Math.max(4, Math.floor(this.w / 44));
+      for (let i = 0; i < count; i++) {
+        this.clouds.push({
+          x: (i / count) * this.w + (Math.random() - 0.5) * 18,
+          y: this.randInt(4, Math.max(10, Math.floor(this.h * 0.16))),
+          w: this.randInt(26, 52),
+          h: this.randInt(7, 13),
+          speed: 0.08 + Math.random() * 0.14,
+          seed: Math.random() * 100,
+        });
+      }
+    }
+
+    _spawnTree(baseX, baseY, maxH) {
+      let x = baseX, y = baseY;
+      const trunkH = this.randInt(Math.max(8, Math.floor(maxH * 0.6)), maxH);
+      for (let s = 0; s < trunkH; s++) {
+        if (y < 6) break;
+        this.setCell(x, y, WOOD);
+        if (x + 1 < this.w && s < trunkH * 0.65) this.setCell(x + 1, y, WOOD);
+        if (s > 2 && Math.random() < 0.25) x = Math.max(2, Math.min(this.w - 3, x + (Math.random() < 0.5 ? -1 : 1)));
+        y--;
+        if (s > trunkH * 0.45 && Math.random() < 0.35) {
+          const dir = Math.random() < 0.5 ? -1 : 1;
+          for (let b = 1; b <= this.randInt(2, 5); b++) {
+            this.setCell(x + dir * b, y, WOOD);
+            this.setCell(x + dir * b, y - 1, PLANT, this.randInt(25, 48));
+          }
+        }
+      }
+      const rad = this.randInt(5, 9);
+      for (let dy = -rad; dy <= rad - 2; dy++) {
+        for (let dx = -rad - 2; dx <= rad + 2; dx++) {
+          if (dx * dx * 0.68 + dy * dy <= rad * rad + 2) {
+            const lx = x + dx, ly = y + dy;
+            if (lx >= 1 && lx < this.w - 1 && ly >= 1 && ly < this.h - 1) {
+              if (this.mat[ly * this.w + lx] === EMPTY && Math.random() < 0.85) {
+                this.setCell(lx, ly, Math.random() < 0.085 ? FLOWER : PLANT, null);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    _populateWildlife() {
+      const w = this.w, h = this.h, mat = this.mat;
+      const waterSpots = [];
+      for (let y = 4; y < h - 4; y += 2) {
+        const row = y * w;
+        for (let x = 4; x < w - 4; x += 2) {
+          if (mat[row + x] === WATER && mat[row + x - 2] === WATER && mat[row + x + 2] === WATER && mat[row - w * 2 + x] === WATER) {
+            waterSpots.push([x, y]);
+          }
+        }
+      }
+      if (waterSpots.length) {
+        const nf = Math.min(12, Math.max(5, Math.floor(waterSpots.length / 60)));
+        for (let i = 0; i < nf; i++) {
+          const [fx, fy] = this.pick(waterSpots);
+          const [col, fin] = this.pick(FISH_PALETTE);
+          this.fish.push({
+            x: fx, y: fy,
+            vx: (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.25),
+            vy: 0,
+            phase: Math.random() * 6.28,
+            color: col, finColor: fin,
+            size: 1.8 + Math.random() * 1.4,
+            dryTicks: 0,
+          });
+        }
+      }
+
+      if (this.presetIdx === 0 || this.presetIdx === 2 || this.presetIdx === 3) {
+        const nb = this.presetIdx === 0 ? 8 : 4;
+        for (let i = 0; i < nb; i++) {
+          this.birds.push({
+            x: 6 + Math.random() * (w - 12),
+            y: 8 + Math.random() * (h * 0.30),
+            vx: (Math.random() < 0.5 ? -1 : 1) * (0.42 + Math.random() * 0.38),
+            vy: 0,
+            wingPhase: Math.random() * 6.28,
+            perchTimer: 0,
+            color: this.pick(BIRD_COLORS),
+          });
+        }
+      }
+
+      if (this.presetIdx === 0 || this.presetIdx === 1) {
+        const groundSpots = [];
+        for (let x = 4; x < w - 4; x += 3) {
+          for (let y = 8; y < h - 4; y++) {
+            if (mat[y * w + x] === EMPTY && (mat[(y + 1) * w + x] === SAND || mat[(y + 1) * w + x] === STONE || mat[(y + 1) * w + x] === WOOD)) {
+              groundSpots.push([x, y]);
+              break;
+            }
+          }
+        }
+        for (let i = 0; i < Math.min(10, groundSpots.length); i++) {
+          const [ax, ay] = this.pick(groundSpots);
+          this.ants.push({ x: ax, y: ay, dx: Math.random() < 0.5 ? -1 : 1, carryingSeed: false, carryTicks: 0 });
+        }
+      }
+
+      if (this.presetIdx === 0 || this.presetIdx === 2) {
+        for (let i = 0; i < 18; i++) {
+          this.fireflies.push({
+            x: w * 0.1 + Math.random() * w * 0.8,
+            y: h * 0.30 + Math.random() * h * 0.44,
+            vx: (Math.random() - 0.5) * 0.25,
+            vy: (Math.random() - 0.5) * 0.16,
+            phase: Math.random() * 6.28,
+          });
+        }
+      }
+    }
+
+    startle(cx, cy, radius = 24) {
+      const r2 = radius * radius;
+      for (const b of this.birds) {
+        const dx = b.x - cx, dy = b.y - cy;
+        if (dx * dx + dy * dy <= r2 * 2.5) {
+          b.perchTimer = 0;
+          b.vx = (dx >= 0 ? 1 : -1) * Math.max(0.85, Math.abs(b.vx) * 1.35);
+          b.vy = -0.65;
+        }
+      }
+      for (const f of this.fish) {
+        const dx = f.x - cx, dy = f.y - cy;
+        if (dx * dx + dy * dy <= r2) {
+          f.vx = (dx >= 0 ? 1 : -1) * 0.92;
+          f.vy = dy < 0 ? -0.25 : 0.25;
+        }
+      }
+      for (const ff of this.fireflies) {
+        const dx = ff.x - cx, dy = ff.y - cy;
+        if (dx * dx + dy * dy <= r2) {
+          ff.vx = (dx >= 0 ? 1 : -1) * 0.55;
+          ff.vy = -0.35;
+        }
+      }
+    }
+
+    loadPreset(idx) {
+      this.clear();
+      this.presetIdx = ((idx % PRESET_NAMES.length) + PRESET_NAMES.length) % PRESET_NAMES.length;
+      if (this.presetIdx === 0) this._buildVolcanicOasis();
+      else if (this.presetIdx === 1) this._buildAcidCavern();
+      else if (this.presetIdx === 2) this._buildHourglass();
+      else if (this.presetIdx === 4) this._buildEarthPlanet();
+      this._initClouds();
+      this._populateWildlife();
+    }
+
+    _buildEarthPlanet() {
+      const w = this.w, h = this.h;
+      const cx = Math.floor(w / 2), cy = Math.floor(h * 0.54);
+      const R = Math.min(44, Math.floor(Math.min(w * 0.24, h * 0.36)));
+
+      for (let y = Math.max(2, cy - R - 2); y <= Math.min(h - 2, cy + R + 2); y++) {
+        for (let x = Math.max(2, cx - R - 2); x <= Math.min(w - 3, cx + R + 2); x++) {
+          const dx = x - cx, dy = y - cy;
+          const d = Math.hypot(dx, dy);
+          if (d > R) continue;
+          const ang = Math.atan2(dy, dx);
+          if (d < R * 0.26) {
+            // Superheated inner core
+            this.setCell(x, y, LAVA);
+          } else if (d < R * 0.36) {
+            // Inner basalt barrier holding core in place
+            this.setCell(x, y, OBSIDIAN);
+          } else if (d < R * 0.56) {
+            // Glowing magma outer mantle
+            this.setCell(x, y, LAVA);
+          } else if (d < R * 0.84) {
+            // Thick tectonic rocky crust
+            this.setCell(x, y, STONE);
+          } else {
+            // Outer shell: polar ice caps, continents & recessed ocean basins
+            const lat = dy / R;
+            if (Math.abs(lat) > 0.72) {
+              this.setCell(x, y, ICE);
+            } else {
+              const cont = Math.sin(ang * 3.1 + 0.4) + 0.55 * Math.cos(lat * 4.5 - ang * 2.0);
+              if (cont > 0.22) {
+                this.setCell(x, y, d > R - 2.6 ? (Math.random() < 0.08 ? FLOWER : PLANT) : SAND);
+              } else if (dy < R * 0.38) {
+                this.setCell(x, y, WATER);
+              } else {
+                // Solid ocean floor on lower hemisphere so planet keeps its crisp orb shape
+                this.setCell(x, y, OBSIDIAN);
+              }
+            }
+          }
+        }
+      }
+      // Subtle crystalline bottom arc so blasting craters spills magma/water around the globe
+      for (let x = cx - Math.floor(R * 0.92); x <= cx + Math.floor(R * 0.92); x++) {
+        const dx = x - cx;
+        if (Math.abs(dx) < R) {
+          const by = Math.floor(cy + Math.sqrt(R * R - dx * dx));
+          if (by >= 0 && by < h - 1) this.setCell(x, by, OBSIDIAN);
+        }
+      }
+      // Two tiny orbiting satellites circling the miniature Earth
+      this.satellites = [
+        { ang: 0.4, rx: R * 1.48, ry: R * 0.58, spd: 0.022, tilt: -0.22 },
+        { ang: 3.6, rx: R * 1.65, ry: R * 0.72, spd: -0.015, tilt: 0.30 },
+      ];
+    }
+
+    fireBlaster(cx, cy, radius) {
+      const w = this.w, h = this.h, mat = this.mat;
+      const bw = Math.max(2, Math.floor(radius * 0.65));
+      const tx = Math.max(bw, Math.min(w - bw - 1, Math.floor(cx)));
+      const ty = Math.max(4, Math.min(h - 2, Math.floor(cy)));
+      let impactY = ty;
+      // Carve blazing plasma channel from top of screen down to target (+ slight penetration)
+      for (let y = 0; y <= Math.min(h - 2, ty + bw * 2); y++) {
+        for (let dx = -bw; dx <= bw; dx++) {
+          const x = tx + dx;
+          const m = mat[y * w + x];
+          if (m === EMPTY || m === SMOKE || m === STEAM || m === FIRE || m === SPARK) continue;
+          impactY = Math.max(impactY, y);
+          if (y < ty - bw) {
+            if (m === WATER) this.setCell(x, y, STEAM, this.randInt(90, 175));
+            else if (m === ICE) this.setCell(x, y, WATER);
+            else if (m === SAND) this.setCell(x, y, GLASS);
+            else if (m === POWDER) this.explode(x, y, 8);
+            else if (IS_FLAMMABLE[m]) this.setCell(x, y, FIRE, this.randInt(32, 58));
+            else if (m === STONE || m === OBSIDIAN) this.setCell(x, y, Math.random() < 0.25 ? LAVA : FIRE);
+          } else {
+            const dist = Math.hypot(dx, y - ty);
+            if (dist <= bw * 1.45) {
+              if (m === SAND) this.setCell(x, y, GLASS);
+              else if (m === WATER) this.setCell(x, y, STEAM, this.randInt(100, 190));
+              else if (m === POWDER) this.explode(x, y, 9);
+              else if (m === STONE || m === OBSIDIAN) this.setCell(x, y, Math.random() < 0.42 ? LAVA : (Math.random() < 0.7 ? SPARK : FIRE));
+              else this.setCell(x, y, Math.random() < 0.5 ? FIRE : SPARK);
+            }
+          }
+        }
+      }
+      // Scatter plasma sparks near impact
+      for (let k = 0; k < 4; k++) {
+        const sx = tx + this.randInt(-bw - 3, bw + 3);
+        const sy = Math.max(2, impactY - this.randInt(1, 5));
+        if (sx >= 0 && sx < w && mat[sy * w + sx] === EMPTY) this.setCell(sx, sy, SPARK, this.randInt(12, 24));
+      }
+      this.laserBeam = { x: tx, y: impactY, r: bw, ttl: 3 };
+      this.shake = Math.min(9, this.shake + 1.6);
+      this.startle(tx, impactY, 26);
+      if (this.hooks.onLaser) this.hooks.onLaser();
+    }
+
+    _buildVolcanicOasis() {
+      const w = this.w, h = this.h;
+      const baseWaterY = Math.floor(h * 0.75);
+
+      for (let x = 0; x < w; x++) {
+        const nx = x / (w - 1);
+        if (nx < 0.34) {
+          const dist = Math.abs(nx - 0.165) / 0.165;
+          let topY = Math.floor(h * (0.29 + 0.43 * Math.pow(dist, 1.32)));
+          if (nx >= 0.125 && nx <= 0.205) topY = Math.floor(h * 0.41);
+          topY = Math.max(12, Math.min(h - 12, topY + Math.floor(Math.sin(x * 0.18) * 2.2)));
+          for (let y = topY; y < h; y++) {
+            this.setCell(x, y, (y < topY + 5 && nx > 0.26) ? SAND : STONE);
+          }
+          if (nx >= 0.125 && nx <= 0.205) {
+            for (let y = Math.floor(h * 0.33); y < topY; y++) this.setCell(x, y, LAVA);
+          }
+        } else if (nx < 0.72) {
+          const t = (nx - 0.34) / 0.38;
+          const bedY = Math.floor(h * (0.72 + 0.17 * Math.sin(t * Math.PI)));
+          for (let y = bedY; y < h; y++) {
+            this.setCell(x, y, y < bedY + 8 ? SAND : STONE);
+          }
+          for (let y = baseWaterY; y < bedY; y++) this.setCell(x, y, WATER);
+        } else {
+          const t = (nx - 0.72) / 0.28;
+          let cliffY;
+          if (t < 0.14) cliffY = Math.floor(h * (0.72 - 0.25 * (t / 0.14)));
+          else if (t < 0.56) cliffY = Math.floor(h * (0.47 - 0.05 * ((t - 0.14) / 0.42)));
+          else cliffY = Math.floor(h * (0.42 - 0.13 * ((t - 0.56) / 0.44)));
+          for (let y = cliffY; y < h; y++) {
+            this.setCell(x, y, (y < cliffY + 5 && t >= 0.56) ? SAND : STONE);
+          }
+          if (t >= 0.08 && t <= 0.52 && x % 2 === 0) {
+            this.setCell(x, cliffY - 1, PLANT, this.randInt(16, 40));
+          }
+        }
+      }
+
+      // Open magma spillway down right slope of volcano
+      const sx0 = Math.floor(w * 0.195), sx1 = Math.floor(w * 0.26), sy = Math.floor(h * 0.34);
+      for (let sx = sx0; sx < sx1; sx++) {
+        const drop = Math.floor((sx - sx0) * 0.52);
+        for (let dy = -2; dy <= 4; dy++) this.setCell(sx, sy + drop + dy, EMPTY);
+      }
+      this.emitters.push({ x: Math.floor(w * 0.165), y: Math.floor(h * 0.31), mat: LAVA, period: 10, phase: 0 });
+      this.emitters.push({ x: Math.floor(w * 0.205), y: Math.floor(h * 0.35), mat: LAVA, period: 16, phase: 6 });
+
+      // Cliffside waterfall spring
+      const spX = Math.floor(w * 0.87), spY = Math.floor(h * 0.38);
+      for (let dx = -4; dx <= 4; dx++) {
+        for (let dy = -4; dy <= 3; dy++) this.setCell(spX + dx, spY + dy, EMPTY);
+      }
+      this.emitters.push({ x: spX, y: spY - 1, mat: WATER, period: 1, phase: 0 });
+      this.emitters.push({ x: spX - 1, y: spY - 1, mat: WATER, period: 2, phase: 1 });
+
+      // Wooden pier over lagoon
+      const dock0 = Math.floor(w * 0.58), dock1 = Math.floor(w * 0.70), dockY = baseWaterY - 2;
+      for (let x = dock0; x < dock1; x++) {
+        this.setCell(x, dockY, WOOD);
+        this.setCell(x, dockY + 1, WOOD);
+        if ((x - dock0) % 7 === 0) {
+          for (let py = dockY + 2; py < Math.min(h - 2, dockY + 18); py++) {
+            const cm = this.mat[py * w + x];
+            if (cm === EMPTY || cm === WATER) {
+              this.setCell(x, py, WOOD);
+              this.setCell(x + 1, py, WOOD);
+            }
+          }
+        }
+      }
+
+      // Anchored blossom trees
+      for (const fx of [0.305, 0.935]) {
+        const tx = Math.floor(w * fx);
+        for (let ty = 6; ty < h - 4; ty++) {
+          if (IS_GROUND[this.mat[ty * w + tx]]) {
+            this.setCell(tx, ty, WOOD);
+            this.setCell(tx + 1, ty, WOOD);
+            this._spawnTree(tx, ty - 1, Math.floor(h * 0.17));
+            break;
+          }
+        }
+      }
+
+      // Initial drifting steam puffs & shore seeds
+      for (let i = 0; i < 60; i++) {
+        const sx = this.randInt(Math.floor(w * 0.2), Math.floor(w * 0.8));
+        const sy = this.randInt(5, Math.floor(h * 0.20));
+        if (this.mat[sy * w + sx] === EMPTY) this.setCell(sx, sy, STEAM, this.randInt(60, 140));
+      }
+      for (let sx = Math.floor(w * 0.28); sx < Math.floor(w * 0.70); sx += 9) {
+        for (let sy = baseWaterY - 10; sy < baseWaterY + 4; sy++) {
+          if (sy >= 0 && sy < h - 1 && this.mat[sy * w + sx] === EMPTY && this.mat[(sy + 1) * w + sx] === SAND) {
+            this.setCell(sx, sy, SEED, this.randInt(14, 40));
+            break;
+          }
+        }
+      }
+    }
+
+    _buildAcidCavern() {
+      const w = this.w, h = this.h;
+      for (let y = Math.floor(h * 0.14); y < h; y++) {
+        for (let x = 0; x < w; x++) this.setCell(x, y, STONE);
+      }
+      const chambers = [
+        [w * 0.25, h * 0.34, w * 0.15, h * 0.11],
+        [w * 0.50, h * 0.44, w * 0.18, h * 0.13],
+        [w * 0.76, h * 0.36, w * 0.14, h * 0.11],
+        [w * 0.36, h * 0.73, w * 0.23, h * 0.14],
+        [w * 0.68, h * 0.74, w * 0.18, h * 0.13],
+      ];
+      for (const [cx, cy, rx, ry] of chambers) {
+        for (let y = Math.max(2, Math.floor(cy - ry)); y < Math.min(h - 3, Math.ceil(cy + ry)); y++) {
+          for (let x = Math.max(2, Math.floor(cx - rx)); x < Math.min(w - 3, Math.ceil(cx + rx)); x++) {
+            const nx = (x - cx) / rx, ny = (y - cy) / ry;
+            if (nx * nx + ny * ny <= 1.0 + 0.12 * Math.sin(x * 0.2 + y * 0.15)) {
+              this.setCell(x, y, EMPTY);
+            }
+          }
+        }
+      }
+      for (let y = Math.floor(h * 0.31); y < Math.floor(h * 0.44); y++) {
+        for (let x = Math.floor(w * 0.15); x < Math.floor(w * 0.35); x++) {
+          if (this.mat[y * w + x] === EMPTY) this.setCell(x, y, ACID);
+        }
+      }
+      for (let y = Math.floor(h * 0.46); y < Math.floor(h * 0.56); y++) {
+        for (let x = Math.floor(w * 0.34); x < Math.floor(w * 0.66); x++) {
+          if (this.mat[y * w + x] === EMPTY) this.setCell(x, y, y < h * 0.495 ? OIL : WATER);
+        }
+      }
+      for (let y = Math.floor(h * 0.36); y < Math.floor(h * 0.46); y++) {
+        for (let x = Math.floor(w * 0.67); x < Math.floor(w * 0.85); x++) {
+          if (this.mat[y * w + x] === EMPTY) this.setCell(x, y, POWDER);
+        }
+      }
+      for (let x = Math.floor(w * 0.14); x < Math.floor(w * 0.59); x++) {
+        this.setCell(x, h - 5, GLASS);
+        this.setCell(x, h - 4, GLASS);
+      }
+      this.emitters.push({ x: Math.floor(w * 0.25), y: Math.floor(h * 0.20), mat: ACID, period: 14, phase: 0 });
+    }
+
+    _buildHourglass() {
+      const w = this.w, h = this.h;
+      const cx = Math.floor(w / 2);
+      const topY = Math.floor(h * 0.10), midY = Math.floor(h * 0.48), botY = Math.floor(h * 0.88);
+      const halfW = Math.min(Math.floor(w * 0.26), 54);
+      for (let y = topY; y <= botY; y++) {
+        const t = y <= midY ? (midY - y) / Math.max(1, midY - topY) : (y - midY) / Math.max(1, botY - midY);
+        const span = Math.floor(3 + (halfW - 3) * Math.pow(t, 0.85));
+        for (let k = 0; k < 3; k++) {
+          this.setCell(cx - span - k, y, GLASS);
+          this.setCell(cx + span + k, y, GLASS);
+        }
+        if (y === topY || y === topY + 1 || y === botY || y === botY - 1) {
+          for (let x = cx - span - 2; x <= cx + span + 2; x++) this.setCell(x, y, GLASS);
+        }
+      }
+      for (let y = topY + 5; y < midY - 6; y++) {
+        const t = (midY - y) / Math.max(1, midY - topY);
+        const span = Math.floor(3 + (halfW - 3) * Math.pow(t, 0.85)) - 3;
+        for (let x = cx - span; x <= cx + span; x++) {
+          if (y < topY + (midY - topY) * 0.5) this.setCell(x, y, SAND);
+          else if ((x + y) % 13 < 4) this.setCell(x, y, SAND);
+          else this.setCell(x, y, (y >> 1) % 2 === 0 ? WATER : OIL);
+        }
+      }
+      for (let x = cx - halfW - 12; x <= cx + halfW + 12; x++) {
+        this.setCell(x, botY + 1, STONE);
+        this.setCell(x, botY + 2, STONE);
+        this.setCell(x, botY + 3, STONE);
+      }
+      for (const side of [-1, 1]) {
+        const bx = cx + side * (halfW + 10);
+        for (let dx = -5; dx <= 5; dx++) {
+          this.setCell(bx + dx, botY, WOOD);
+          this.setCell(bx + dx, botY - 1, WOOD);
+          this.setCell(bx + dx, botY - 2, FIRE);
+        }
+        const ox = cx + side * (halfW + 16);
+        if (ox > 8 && ox < w - 9) {
+          for (let y = midY - 8; y <= midY + 4; y++) {
+            this.setCell(ox - 4, y, ICE);
+            this.setCell(ox + 4, y, ICE);
+          }
+          for (let dx = -4; dx <= 4; dx++) this.setCell(ox + dx, midY + 4, ICE);
+        }
+      }
+    }
+
+    _updateWeather() {
+      const w = this.w, h = this.h;
+      const amp = this.weather === 0 ? 0.25 : (this.weather === 1 ? 0.85 : 1.6);
+      this.wind = Math.sin(this.tick * 0.015) * amp;
+
+      const mult = this.weather === 0 ? 1.0 : (this.weather === 1 ? 2.2 : 3.5);
+      for (const c of this.clouds) {
+        c.x += c.speed * mult + this.wind * 0.09;
+        if (c.x > w + c.w * 0.7) c.x = -c.w * 0.7;
+        else if (c.x < -c.w * 0.7) c.x = w + c.w * 0.7;
+      }
+
+      if (this.weather >= 1 && this.clouds.length) {
+        const drops = this.weather === 1 ? 2 : 5;
+        for (let k = 0; k < drops; k++) {
+          if (Math.random() > (this.weather === 1 ? 0.65 : 0.94)) continue;
+          const c = this.pick(this.clouds);
+          const rx = Math.floor(c.x + (Math.random() - 0.5) * c.w * 0.88);
+          const ry = c.y + c.h;
+          if (rx >= 0 && rx < w && ry >= 0 && ry < h - 2 && this.mat[ry * w + rx] === EMPTY) {
+            this.setCell(rx, ry, WATER);
+          }
+        }
+        if (this.weather === 2 && Math.random() < 0.014) {
+          const c = this.pick(this.clouds);
+          this.strikeLightning(c.x + (Math.random() - 0.5) * c.w * 0.6);
+        }
+      }
+    }
+
+    _updateCreatures() {
+      const w = this.w, h = this.h, mat = this.mat;
+
+      // Fish
+      const aliveFish = [];
+      for (const f of this.fish) {
+        f.phase += 0.28 + Math.abs(f.vx) * 0.6;
+        const ix = Math.floor(f.x), iy = Math.floor(f.y);
+        const inW = ix >= 0 && ix < w && iy >= 0 && iy < h && mat[iy * w + ix] === WATER;
+        if (!inW) {
+          f.dryTicks++;
+          let saved = false;
+          for (const oy of [1, 0, -1, 2, -2]) {
+            for (const ox of [-2, 2, -1, 1, 0]) {
+              const nx = ix + ox, ny = iy + oy;
+              if (nx >= 0 && nx < w && ny >= 0 && ny < h && mat[ny * w + nx] === WATER) {
+                f.x = nx; f.y = ny; f.dryTicks = 0; saved = true; break;
+              }
+            }
+            if (saved) break;
+          }
+          if (!saved && f.dryTicks > 40) continue;
+          if (!saved) {
+            if (iy + 1 < h && mat[(iy + 1) * w + ix] === EMPTY) f.y += 0.55;
+            aliveFish.push(f);
+            continue;
+          }
+        } else f.dryTicks = 0;
+
+        for (let oy = -3; oy <= 3; oy += 3) {
+          for (let ox = -5; ox <= 5; ox += 5) {
+            const nx = ix + ox, ny = iy + oy;
+            if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+              const hm = mat[ny * w + nx];
+              if (hm === LAVA || hm === ACID || hm === FIRE) {
+                f.vx = ox >= 0 ? -0.9 : 0.9;
+                f.vy = oy >= 0 ? -0.25 : 0.25;
+              }
+            }
+          }
+        }
+        if (this.fish.length > 1 && Math.random() < 0.25) {
+          const peer = this.pick(this.fish);
+          const dx = peer.x - f.x, dy = peer.y - f.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 64 && d2 < 1200) {
+            f.vx += dx > 0 ? 0.02 : -0.02;
+            f.vy += dy > 0 ? 0.01 : -0.01;
+          }
+        }
+        f.vy += Math.sin(f.phase * 0.3) * 0.012;
+        const spd = Math.max(0.22, Math.min(0.88, Math.abs(f.vx)));
+        f.vx = f.vx >= 0 ? spd : -spd;
+        f.vy = Math.max(-0.26, Math.min(0.26, f.vy * 0.96));
+
+        const nx = f.x + f.vx, ny = f.y + f.vy;
+        const nxi = Math.floor(nx), nyi = Math.floor(ny);
+        if (nxi >= 1 && nxi < w - 1 && nyi >= 1 && nyi < h - 1 && mat[nyi * w + nxi] === WATER) {
+          f.x = nx; f.y = ny;
+        } else {
+          f.vx = -f.vx;
+          f.vy = -f.vy * 0.5;
+        }
+        aliveFish.push(f);
+      }
+      this.fish = aliveFish;
+
+      // Birds
+      for (const b of this.birds) {
+        b.wingPhase += 0.36;
+        const ix = Math.max(0, Math.min(w - 1, Math.floor(b.x)));
+        const iy = Math.max(0, Math.min(h - 1, Math.floor(b.y)));
+        if (b.perchTimer > 0) {
+          b.perchTimer--;
+          const belowOk = iy + 1 < h && (mat[(iy + 1) * w + ix] === PLANT || mat[(iy + 1) * w + ix] === WOOD || mat[(iy + 1) * w + ix] === FLOWER);
+          if (!belowOk || this.weather === 2 || mat[iy * w + ix] === FIRE || mat[iy * w + ix] === WATER) {
+            b.perchTimer = 0; b.vy = -0.5;
+          } else if (b.perchTimer === 0) {
+            b.vx = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.3);
+            b.vy = -0.4;
+          }
+          continue;
+        }
+        b.x += b.vx + this.wind * 0.12;
+        b.y += b.vy + Math.sin(b.wingPhase * 0.4) * 0.08;
+        b.vy *= 0.94;
+        if (b.x < -6) b.x = w + 5;
+        else if (b.x > w + 6) b.x = -5;
+        if (b.y < 5) b.vy += 0.12;
+        else if (b.y > h * 0.56) b.vy -= 0.12;
+
+        const cxi = Math.floor(b.x), cyi = Math.floor(b.y);
+        if (
+          this.weather === 0 && cxi >= 2 && cxi < w - 2 && cyi >= 4 && cyi < h - 3 &&
+          mat[cyi * w + cxi] === EMPTY && (mat[(cyi + 1) * w + cxi] === PLANT || mat[(cyi + 1) * w + cxi] === FLOWER) &&
+          Math.random() < 0.045
+        ) {
+          b.x = cxi; b.y = cyi; b.perchTimer = this.randInt(90, 220);
+          continue;
+        }
+        const ahead = Math.floor(b.x + (b.vx >= 0 ? 4 : -4));
+        if (ahead >= 0 && ahead < w && cyi >= 0 && cyi < h) {
+          const hm = mat[cyi * w + ahead];
+          if (hm === STONE || hm === SAND || hm === LAVA || hm === FIRE) {
+            b.vy -= 0.32;
+            if (Math.random() < 0.15) b.vx = -b.vx;
+          }
+        }
+      }
+
+      // Ants
+      if ((this.tick & 1) === 0) {
+        const aliveAnts = [];
+        for (const a of this.ants) {
+          if (a.x < 0 || a.x >= w || a.y < 0 || a.y >= h) continue;
+          const hm = mat[a.y * w + a.x];
+          if (hm === FIRE || hm === LAVA || hm === ACID || hm === WATER) continue;
+          if (a.y + 1 < h && mat[(a.y + 1) * w + a.x] === EMPTY) {
+            a.y++; aliveAnts.push(a); continue;
+          }
+          if (Math.random() < 0.02) a.dx = -a.dx;
+          if (!a.carryingSeed) {
+            for (const ox of [0, a.dx, -a.dx]) {
+              const sx = a.x + ox;
+              if (sx >= 0 && sx < w && mat[a.y * w + sx] === SEED) {
+                mat[a.y * w + sx] = EMPTY;
+                a.carryingSeed = true;
+                a.carryTicks = 0;
+                break;
+              }
+            }
+          } else {
+            a.carryTicks++;
+            if (a.carryTicks > 40 && mat[a.y * w + a.x] === EMPTY && a.y + 1 < h && mat[(a.y + 1) * w + a.x] === SAND && Math.random() < 0.08) {
+              this.setCell(a.x, a.y, SEED, 28);
+              a.carryingSeed = false;
+              a.carryTicks = 0;
+            }
+          }
+          const nx = a.x + a.dx;
+          let moved = false;
+          if (nx >= 1 && nx < w - 1) {
+            for (const dy of [0, -1, 1, -2]) {
+              const ny = a.y + dy;
+              if (ny >= 2 && ny < h - 1) {
+                const mHere = mat[ny * w + nx];
+                const mBelow = mat[(ny + 1) * w + nx];
+                if (mHere === EMPTY && (IS_GROUND[mBelow] || mBelow === PLANT)) {
+                  a.x = nx; a.y = ny; moved = true; break;
+                }
+              }
+            }
+          }
+          if (!moved) a.dx = -a.dx;
+          aliveAnts.push(a);
+        }
+        this.ants = aliveAnts;
+      }
+
+      // Fireflies
+      for (const ff of this.fireflies) {
+        ff.phase += 0.12;
+        ff.vx = Math.max(-0.42, Math.min(0.42, (ff.vx + (Math.random() - 0.5) * 0.05 + this.wind * 0.015) * 0.94));
+        ff.vy = Math.max(-0.30, Math.min(0.30, (ff.vy + (Math.random() - 0.5) * 0.04 + Math.sin(ff.phase) * 0.02) * 0.94));
+        const nx = ff.x + ff.vx, ny = ff.y + ff.vy;
+        if (nx < 4 || nx > w - 5) ff.vx = -ff.vx;
+        if (ny < h * 0.20 || ny > h * 0.80) ff.vy = -ff.vy;
+        const ix = Math.max(0, Math.min(w - 1, Math.floor(nx)));
+        const iy = Math.max(0, Math.min(h - 1, Math.floor(ny)));
+        if (mat[iy * w + ix] === EMPTY || mat[iy * w + ix] === PLANT || mat[iy * w + ix] === FLOWER) {
+          ff.x = Math.max(2, Math.min(w - 3, nx));
+          ff.y = Math.max(4, Math.min(h - 4, ny));
+        } else {
+          ff.vx = -ff.vx;
+          ff.vy = -Math.abs(ff.vy) - 0.08;
+        }
+      }
+
+      // Ripples & visual fx decay
+      this.bolts = this.bolts.filter(b => --b.ttl > 0);
+      this.ripples = this.ripples.filter(rp => {
+        rp.r += 0.85;
+        rp.life = Math.max(0, 1 - rp.r / rp.maxR);
+        return rp.life > 0.02;
+      });
+      if (this.flashFrames > 0) this.flashFrames--;
+      else this.skyFlashCol = null;
+      if (this.laserBeam && --this.laserBeam.ttl <= 0) this.laserBeam = null;
+      for (const sat of this.satellites) sat.ang += sat.spd;
+      this.shake *= 0.84;
+      if (this.shake < 0.08) this.shake = 0;
+
+      // Occasional shooting stars in the upper sky
+      if (this.shootingStars.length < 2 && Math.random() < 0.0045) {
+        const fromLeft = Math.random() < 0.5;
+        this.shootingStars.push({
+          x: fromLeft ? Math.random() * w * 0.4 : w * (0.6 + Math.random() * 0.35),
+          y: 2 + Math.random() * (h * 0.22),
+          vx: (fromLeft ? 1 : -1) * (2.6 + Math.random() * 1.8),
+          vy: 0.7 + Math.random() * 0.65,
+          life: 24, maxLife: 24,
+        });
+      }
+      this.shootingStars = this.shootingStars.filter(st => {
+        st.x += st.vx;
+        st.y += st.vy;
+        return --st.life > 0 && st.x > -20 && st.x < w + 20 && st.y < h;
+      });
+
+      // Firework rockets -> glittering chrysanthemum bursts
+      const nextFw = [];
+      for (const fw of this.fireworks) {
+        fw.x += fw.vx + this.wind * 0.06;
+        fw.y += fw.vy;
+        fw.vy += 0.045;
+        fw.fuse--;
+        if (Math.random() < 0.65) {
+          this.setCell(Math.floor(fw.x), Math.floor(fw.y), SPARK, this.randInt(8, 16));
+        }
+        if (fw.vy >= -0.15 || fw.fuse <= 0 || fw.y < 10) {
+          const nParts = 38;
+          for (let k = 0; k < nParts; k++) {
+            const ang = (k / nParts) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
+            const ring = k % 3 === 0 ? 0.65 : 1.0;
+            const spd = (1.1 + Math.random() * 0.9) * ring;
+            this.burstParts.push({
+              x: fw.x, y: fw.y,
+              vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+              life: 36 + Math.random() * 24, maxLife: 60,
+              col: fw.col,
+            });
+          }
+          this.ripples.push({ x: fw.x, y: fw.y, r: 1, maxR: 22, life: 1.0, col: fw.col.join(",") });
+          this.skyFlashCol = fw.col;
+          this.flashFrames = 4;
+          this.startle(fw.x, fw.y, 40);
+          if (this.hooks.onFireworkBurst) this.hooks.onFireworkBurst();
+        } else {
+          nextFw.push(fw);
+        }
+      }
+      this.fireworks = nextFw;
+
+      this.burstParts = this.burstParts.filter(pt => {
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vx *= 0.965;
+        pt.vy = pt.vy * 0.965 + 0.032;
+        return --pt.life > 0;
+      });
+
+      // Blazing meteors
+      const nextMeteors = [];
+      for (const mt of this.meteors) {
+        mt.x += mt.vx;
+        mt.y += mt.vy;
+        // Leave molten debris trail
+        for (let k = 0; k < 2; k++) {
+          const tx = Math.floor(mt.x + (Math.random() - 0.5) * 3);
+          const ty = Math.floor(mt.y + (Math.random() - 0.5) * 3);
+          if (tx >= 0 && tx < w && ty >= 0 && ty < h && mat[ty * w + tx] === EMPTY) {
+            this.setCell(tx, ty, Math.random() < 0.55 ? FIRE : (Math.random() < 0.7 ? SPARK : SMOKE));
+          }
+        }
+        const ix = Math.floor(mt.x), iy = Math.floor(mt.y);
+        const hit = iy >= h - 2 || (ix >= 0 && ix < w && iy >= 0 && mat[iy * w + ix] !== EMPTY && mat[iy * w + ix] !== SMOKE && mat[iy * w + ix] !== STEAM && mat[iy * w + ix] !== FIRE && mat[iy * w + ix] !== SPARK);
+        if (hit || ix < -15 || ix > w + 15) {
+          if (hit) this._meteorImpact(Math.max(4, Math.min(w - 5, ix)), Math.max(4, Math.min(h - 4, iy)), mt.r);
+        } else {
+          nextMeteors.push(mt);
+        }
+      }
+      this.meteors = nextMeteors;
+
+      // Moondrop: colossal cratered Moon descending slowly from orbit
+      const nextMoons = [];
+      for (const mn of this.moons) {
+        mn.vy = Math.min(1.85, mn.vy + 0.016);
+        mn.y += mn.vy;
+        mn.x += Math.sin(this.tick * 0.05) * 0.08;
+        mn.rot += 0.004;
+        // Shed faint silvery atmospheric entry sparks & mist along lower rim
+        if (mn.y > 0 && Math.random() < 0.85) {
+          const sx = Math.floor(mn.x + (Math.random() - 0.5) * mn.r * 1.8);
+          const sy = Math.floor(mn.y + mn.r * 0.82);
+          if (sx >= 0 && sx < w && sy >= 0 && sy < h && mat[sy * w + sx] === EMPTY) {
+            this.setCell(sx, sy, Math.random() < 0.45 ? SPARK : (Math.random() < 0.65 ? STEAM : SMOKE), this.randInt(18, 48));
+          }
+        }
+        // Subtle rising warning tremble as it nears ground
+        if (mn.y > h * 0.22) this.shake = Math.min(6, Math.max(this.shake, (mn.y / h) * 1.4));
+        const bottomY = Math.floor(mn.y + mn.r * 0.85);
+        let hit = bottomY >= h - 2;
+        if (!hit && bottomY >= 4) {
+          for (let dx = -Math.floor(mn.r * 0.55); dx <= Math.floor(mn.r * 0.55); dx += 3) {
+            const tx = Math.floor(mn.x + dx);
+            if (tx >= 0 && tx < w && bottomY < h) {
+              const cm = mat[bottomY * w + tx];
+              if (cm !== EMPTY && cm !== SMOKE && cm !== STEAM && cm !== FIRE && cm !== SPARK) {
+                hit = true;
+                break;
+              }
+            }
+          }
+        }
+        if (hit) {
+          this._moonImpact(Math.max(mn.r, Math.min(w - mn.r, Math.floor(mn.x))), Math.min(h - 6, Math.floor(mn.y + mn.r * 0.35)), mn.r);
+        } else {
+          nextMoons.push(mn);
+        }
+      }
+      this.moons = nextMoons;
+
+      // Bioluminescent wake trails behind fast-moving fish
+      for (const f of this.fish) {
+        if (Math.abs(f.vx) > 0.4 && Math.random() < 0.35) {
+          this.fishTrails.push({ x: f.x, y: f.y, life: 16, maxLife: 16 });
+        }
+      }
+      this.fishTrails = this.fishTrails.filter(tr => --tr.life > 0);
+
+      // Periodic volcanic geyser puff in Volcanic Oasis
+      if (this.presetIdx === 0 && this.tick % 420 === 60) {
+        const vx = Math.floor(w * 0.165), vy = Math.floor(h * 0.32);
+        for (let k = 0; k < 14; k++) {
+          const sx = vx + this.randInt(-4, 4);
+          const sy = vy - this.randInt(1, 7);
+          if (k < 6) this.setCell(sx, sy, SPARK, this.randInt(18, 34));
+          else if (k < 10) this.setCell(sx, sy, FIRE, this.randInt(28, 48));
+          else this.setCell(sx, sy, SMOKE, this.randInt(65, 110));
+        }
+        this.setCell(vx + this.randInt(-2, 2), vy, LAVA);
+        this.shake = Math.min(8, this.shake + 1.8);
+      }
+    }
+
+    launchFirework(x, y) {
+      const col = this.pick(FIREWORK_COLORS);
+      const lx = Math.max(10, Math.min(this.w - 10, Math.floor(x)));
+      const ly = Math.max(20, Math.min(this.h - 4, Math.floor(y)));
+      this.fireworks.push({
+        x: lx, y: ly,
+        vx: (Math.random() - 0.5) * 0.8,
+        vy: -(2.3 + Math.random() * 0.9),
+        fuse: this.randInt(32, 50),
+        col,
+      });
+      if (this.hooks.onFireworkLaunch) this.hooks.onFireworkLaunch();
+    }
+
+    spawnMeteor(targetX = null) {
+      const tx = targetX === null ? this.randInt(Math.floor(this.w * 0.18), Math.floor(this.w * 0.82)) : targetX;
+      const fromLeft = Math.random() < 0.5;
+      const sx = fromLeft ? tx - this.randInt(50, 90) : tx + this.randInt(50, 90);
+      const sy = -6;
+      const dx = tx - sx, dy = this.h * 0.65 - sy;
+      const len = Math.hypot(dx, dy) || 1;
+      const spd = 2.6 + Math.random() * 0.7;
+      this.meteors.push({ x: sx, y: sy, vx: (dx / len) * spd, vy: (dy / len) * spd, r: 10 });
+      if (this.hooks.onMeteorWhoosh) this.hooks.onMeteorWhoosh();
+    }
+
+    spawnMoondrop(targetX = null) {
+      const tx = targetX === null ? Math.floor(this.w * 0.5) : Math.max(22, Math.min(this.w - 22, Math.floor(targetX)));
+      const r = 18;
+      this.moons.push({
+        x: tx, y: -r - 4, vy: 0.38, r, rot: 0,
+        craters: [
+          [-0.36, -0.28, 0.24], [0.28, -0.34, 0.16], [0.34, 0.18, 0.26],
+          [-0.22, 0.34, 0.18], [0.0, 0.0, 0.14], [-0.52, 0.14, 0.12],
+        ],
+      });
+      this.startle(tx, 10, 64);
+      if (this.hooks.onMoonCall) this.hooks.onMoonCall();
+    }
+
+    _moonImpact(cx, cy, rad) {
+      const w = this.w, h = this.h, mat = this.mat;
+      const outer = Math.floor(rad * 1.48);
+      for (let dy = -outer; dy <= outer; dy++) {
+        const y = cy + dy;
+        if (y < 0 || y >= h - 1) continue;
+        for (let dx = -outer; dx <= outer; dx++) {
+          const x = cx + dx;
+          if (x < 0 || x >= w) continue;
+          const d = Math.hypot(dx, dy);
+          if (d > outer) continue;
+          const m = mat[y * w + x];
+          if (d <= rad * 0.62) {
+            // Shattered lunar regolith mound with glowing molten core seams
+            const fault = Math.abs(Math.sin(dx * 0.25 + dy * 0.2)) < 0.12;
+            if (fault) this.setCell(x, y, LAVA);
+            else if (Math.random() < 0.55) this.setCell(x, y, STONE);
+            else this.setCell(x, y, Math.random() < 0.5 ? OBSIDIAN : ASH);
+          } else if (d <= rad * 1.05) {
+            if (m === WATER) this.setCell(x, y, STEAM, this.randInt(130, 220));
+            else if (m === POWDER) this.explode(x, y, 10);
+            else if (m === SAND && Math.random() < 0.45) this.setCell(x, y, GLASS);
+            else if (m === EMPTY && Math.random() < 0.42) this.setCell(x, y, Math.random() < 0.4 ? STEAM : (Math.random() < 0.5 ? ASH : SPARK));
+            else if (m === STONE && Math.random() < 0.32) this.setCell(x, y, Math.random() < 0.35 ? LAVA : OBSIDIAN);
+            else if (IS_FLAMMABLE[m] && Math.random() < 0.72) this.setCell(x, y, FIRE, this.randInt(35, 65));
+          } else if (d <= outer) {
+            if (m === WATER) this.setCell(x, y, STEAM, this.randInt(110, 190));
+            else if (m === EMPTY && Math.random() < 0.24) this.setCell(x, y, Math.random() < 0.55 ? SMOKE : SPARK);
+            else if (m === ICE && Math.random() < 0.6) this.setCell(x, y, WATER);
+          }
+        }
+      }
+      this.shake = Math.min(18, this.shake + 14);
+      this.skyFlashCol = [212, 232, 255];
+      this.flashFrames = 10;
+      this.ripples.push({ x: cx, y: cy, r: 4, maxR: rad * 5.2, life: 1.0, col: "208,232,255" });
+      this.ripples.push({ x: cx, y: cy, r: 2, maxR: rad * 3.4, life: 1.0, col: "255,190,120" });
+      this.startle(cx, cy, rad * 7);
+      if (this.hooks.onMoonImpact) this.hooks.onMoonImpact();
+    }
+
+    _meteorImpact(cx, cy, rad) {
+      const w = this.w, h = this.h, mat = this.mat, r2 = rad * rad;
+      for (let dy = -rad; dy <= rad; dy++) {
+        const y = cy + dy;
+        if (y < 0 || y >= h - 1) continue;
+        for (let dx = -rad; dx <= rad; dx++) {
+          const x = cx + dx;
+          if (x < 0 || x >= w) continue;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > r2 * 1.4) continue;
+          const m = mat[y * w + x];
+          if (d2 <= r2 * 0.42) {
+            this.setCell(x, y, Math.random() < 0.42 ? LAVA : (Math.random() < 0.65 ? FIRE : SPARK));
+          } else if (d2 <= r2 * 0.9) {
+            if (m === SAND) this.setCell(x, y, GLASS);
+            else if (m === STONE && Math.random() < 0.35) this.setCell(x, y, Math.random() < 0.4 ? LAVA : OBSIDIAN);
+            else if (m === WATER) this.setCell(x, y, STEAM, this.randInt(110, 195));
+            else if (m === POWDER) this.explode(x, y, 9);
+            else if (m === EMPTY && Math.random() < 0.45) this.setCell(x, y, SMOKE, this.randInt(75, 145));
+          } else if (IS_FLAMMABLE[m] && Math.random() < 0.65) {
+            this.setCell(x, y, FIRE, this.randInt(32, 60));
+          }
+        }
+      }
+      this.shake = Math.min(12, this.shake + 8.5);
+      this.skyFlashCol = [255, 168, 86];
+      this.flashFrames = 6;
+      this.ripples.push({ x: cx, y: cy, r: 2, maxR: rad * 4.6, life: 1.0, col: "255,152,64" });
+      this.startle(cx, cy, rad * 6);
+      if (this.hooks.onMeteorImpact) this.hooks.onMeteorImpact();
+    }
+
+    applyVortex(cx, cy, radius) {
+      const r = Math.max(10, radius * 3.6);
+      const r2 = r * r;
+      const w = this.w, h = this.h, mat = this.mat;
+      const samples = Math.min(340, Math.floor(r * 14));
+      for (let s = 0; s < samples; s++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 2 + Math.random() * (r - 2);
+        const x = Math.floor(cx + Math.cos(ang) * dist);
+        const y = Math.floor(cy + Math.sin(ang) * dist);
+        if (x < 1 || x >= w - 1 || y < 1 || y >= h - 1) continue;
+        const i = y * w + x;
+        const m = mat[i];
+        if (!IS_SWIRLABLE[m]) continue;
+        // Tangential swirl + gentle inward pull
+        const nx = Math.max(1, Math.min(w - 2, Math.round(x - Math.sin(ang) * 2.2 - Math.cos(ang) * 0.95)));
+        const ny = Math.max(1, Math.min(h - 2, Math.round(y + Math.cos(ang) * 2.2 - Math.sin(ang) * 0.95)));
+        const ni = ny * w + nx;
+        if (mat[ni] === EMPTY || (mat[ni] !== m && IS_SWIRLABLE[mat[ni]] && Math.random() < 0.25)) {
+          this.swap(i, ni);
+        }
+      }
+      // Pull nearby wildlife playfully in orbit
+      for (const arr of [this.birds, this.fireflies]) {
+        for (const cr of arr) {
+          const dx = cr.x - cx, dy = cr.y - cy;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 4 && d2 < r2 * 2.2) {
+            const d = Math.sqrt(d2);
+            cr.vx += (-dy / d * 0.14 - dx / d * 0.08);
+            cr.vy += (dx / d * 0.14 - dy / d * 0.08);
+            if ("perchTimer" in cr) cr.perchTimer = 0;
+          }
+        }
+      }
+      this.vortexPos = { x: cx, y: cy, r };
+    }
+
+    step() {
+      this.tick++;
+      const w = this.w, h = this.h;
+      const mat = this.mat, life = this.life, stamp = this.stamp;
+      stamp.fill(0);
+
+      this._updateWeather();
+
+      for (const em of this.emitters) {
+        if ((this.tick + em.phase) % em.period === 0) {
+          if (em.x >= 0 && em.x < w && em.y >= 0 && em.y < h) {
+            const idx = em.y * w + em.x;
+            if (mat[idx] === EMPTY || mat[idx] === STEAM || mat[idx] === SMOKE) {
+              this.setCell(em.x, em.y, em.mat);
+            }
+          }
+        }
+      }
+
+      const l2r = (this.tick & 1) === 0;
+      let count = 0, lavaC = 0, fireC = 0, waterC = 0;
+      let hissEvt = false, fizzEvt = false;
+
+      for (let y = h - 1; y >= 0; y--) {
+        const row = y * w;
+        const belowOk = y + 1 < h;
+        const aboveOk = y > 0;
+        for (let k = 0; k < w; k++) {
+          const x = l2r ? k : (w - 1 - k);
+          const i = row + x;
+          const m = mat[i];
+          if (m === EMPTY) continue;
+          count++;
+          if (m === LAVA) lavaC++;
+          else if (m === FIRE) fireC++;
+          else if (m === WATER) waterC++;
+          if (stamp[i]) continue;
+
+          if (m === SAND || m === POWDER || m === ASH) {
+            if (m === POWDER) {
+              let boom = false;
+              const nbrs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+              for (let ni = 0; ni < 4; ni++) {
+                const ax = x + nbrs[ni][0], ay = y + nbrs[ni][1];
+                if (ax >= 0 && ax < w && ay >= 0 && ay < h) {
+                  const am = mat[ay * w + ax];
+                  if (am === FIRE || am === LAVA || am === SPARK) { this.explode(x, y, 8); boom = true; break; }
+                }
+              }
+              if (boom) continue;
+            }
+            if (belowOk) {
+              const bi = i + w, bm = mat[bi];
+              if (bm === EMPTY || DENSITY[bm] < DENSITY[m]) { this.swap(i, bi); continue; }
+              const d = Math.random() < 0.5 ? 1 : -1;
+              for (const s of [d, -d]) {
+                const nx = x + s;
+                if (nx >= 0 && nx < w) {
+                  const di = bi + s, dm = mat[di];
+                  if (dm === EMPTY || DENSITY[dm] < DENSITY[m]) { this.swap(i, di); break; }
+                }
+              }
+            }
+            continue;
+          }
+
+          if (m === SEED) {
+            if (belowOk) {
+              const bi = i + w, bm = mat[bi];
+              if (bm === EMPTY || bm === WATER || bm === OIL || bm === STEAM || bm === SMOKE) {
+                this.swap(i, bi); continue;
+              }
+              if (bm === SAND || bm === PLANT || bm === WOOD) {
+                let moist = life[i] > 20;
+                if (!moist) {
+                  outer: for (let oy = -4; oy <= 4; oy++) {
+                    const ay = y + oy;
+                    if (ay < 0 || ay >= h) continue;
+                    const ar = ay * w;
+                    for (let ox = -7; ox <= 7; ox++) {
+                      const ax = x + ox;
+                      if (ax >= 0 && ax < w && mat[ar + ax] === WATER) { moist = true; break outer; }
+                    }
+                  }
+                }
+                if (moist) {
+                  if (Math.random() < 0.045) { mat[i] = PLANT; life[i] = this.randInt(18, 42); stamp[i] = 1; }
+                } else if (Math.random() < 0.008 && life[i] < 250) life[i]++;
+              }
+            }
+            continue;
+          }
+
+          if (m === WATER) {
+            let reacted = false;
+            if (aboveOk) {
+              const am = mat[i - w];
+              if (am === FIRE) {
+                this.setCell(x, y - 1, STEAM);
+                if (Math.random() < 0.45) { mat[i] = STEAM; life[i] = this.randInt(90, 185); }
+                hissEvt = true; reacted = true;
+              } else if (am === LAVA) {
+                this.setCell(x, y - 1, OBSIDIAN);
+                mat[i] = STEAM; life[i] = this.randInt(100, 195);
+                hissEvt = true; reacted = true;
+              }
+            }
+            if (reacted) continue;
+            for (const ox of [-1, 1]) {
+              const nx = x + ox;
+              if (nx < 0 || nx >= w) continue;
+              const nm = mat[row + nx];
+              if (nm === FIRE) {
+                this.setCell(nx, y, STEAM);
+                if (Math.random() < 0.35) { mat[i] = STEAM; life[i] = this.randInt(90, 185); }
+                hissEvt = true; reacted = true; break;
+              }
+              if (nm === LAVA) {
+                this.setCell(nx, y, OBSIDIAN);
+                mat[i] = STEAM; life[i] = this.randInt(100, 195);
+                hissEvt = true; reacted = true; break;
+              }
+              if (nm === ICE && Math.random() < 0.0012) {
+                let iceN = 0;
+                if (aboveOk && mat[i - w] === ICE) iceN++;
+                if (belowOk && mat[i + w] === ICE) iceN++;
+                if (x > 0 && mat[i - 1] === ICE) iceN++;
+                if (x + 1 < w && mat[i + 1] === ICE) iceN++;
+                if (iceN >= 3) { mat[i] = ICE; reacted = true; break; }
+              }
+            }
+            if (reacted) continue;
+            if (belowOk) {
+              const bi = i + w, bm = mat[bi];
+              if (bm === FIRE) { this.setCell(x, y + 1, STEAM); hissEvt = true; continue; }
+              if (bm === EMPTY || bm === OIL || bm === STEAM || bm === SMOKE || bm === SPARK) {
+                this.swap(i, bi); continue;
+              }
+              const d = Math.random() < 0.5 ? 1 : -1;
+              let moved = false;
+              for (const s of [d, -d]) {
+                const nx = x + s;
+                if (nx >= 0 && nx < w) {
+                  const dm = mat[bi + s];
+                  if (dm === EMPTY || dm === OIL || dm === STEAM || dm === SMOKE) {
+                    this.swap(i, bi + s); moved = true; break;
+                  }
+                }
+              }
+              if (moved) continue;
+            }
+            const d = Math.random() < 0.5 ? 1 : -1;
+            for (let dist = 1; dist <= 6; dist++) {
+              const nx = x + d * dist;
+              if (nx < 0 || nx >= w) break;
+              const tm = mat[row + nx];
+              if (tm === EMPTY || tm === STEAM || tm === SMOKE) { this.swap(i, row + nx); break; }
+              if (tm !== WATER) break;
+            }
+            continue;
+          }
+
+          if (m === OIL) {
+            if (belowOk) {
+              const bi = i + w, bm = mat[bi];
+              if (bm === EMPTY || bm === STEAM || bm === SMOKE) { this.swap(i, bi); continue; }
+              const d = Math.random() < 0.5 ? 1 : -1;
+              let moved = false;
+              for (const s of [d, -d]) {
+                const nx = x + s;
+                if (nx >= 0 && nx < w && mat[bi + s] === EMPTY) { this.swap(i, bi + s); moved = true; break; }
+              }
+              if (moved) continue;
+            }
+            const d = Math.random() < 0.5 ? 1 : -1;
+            for (let dist = 1; dist <= 4; dist++) {
+              const nx = x + d * dist;
+              if (nx < 0 || nx >= w) break;
+              if (mat[row + nx] === EMPTY) { this.swap(i, row + nx); break; }
+              if (mat[row + nx] !== OIL) break;
+            }
+            continue;
+          }
+
+          if (m === ACID) {
+            const pot = life[i];
+            if (pot <= 1) { mat[i] = SMOKE; life[i] = this.randInt(25, 55); continue; }
+            let hit = false;
+            const nbrs = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+            for (let ni = 0; ni < 4; ni++) {
+              const ax = x + nbrs[ni][0], ay = y + nbrs[ni][1];
+              if (ax < 0 || ax >= w || ay < 0 || ay >= h) continue;
+              const ti = ay * w + ax, tm = mat[ti];
+              if (IS_ACID_MELT[tm] && Math.random() < 0.14) {
+                mat[ti] = Math.random() < 0.3 ? SPARK : STEAM;
+                life[ti] = this.randInt(22, 48); stamp[ti] = 1;
+                life[i] = Math.max(1, pot - this.randInt(9, 20));
+                fizzEvt = true; hit = true; break;
+              }
+              if (tm === OBSIDIAN && Math.random() < 0.015) {
+                mat[ti] = STEAM; life[ti] = this.randInt(25, 45);
+                life[i] = Math.max(1, pot - 35);
+                fizzEvt = true; hit = true; break;
+              }
+            }
+            if (hit && life[i] <= 1) { mat[i] = EMPTY; continue; }
+            if (belowOk) {
+              const bi = i + w;
+              if (mat[bi] === EMPTY || mat[bi] === STEAM || mat[bi] === SMOKE) { this.swap(i, bi); continue; }
+              const d = Math.random() < 0.5 ? 1 : -1;
+              let moved = false;
+              for (const s of [d, -d]) {
+                const nx = x + s;
+                if (nx >= 0 && nx < w && mat[bi + s] === EMPTY) { this.swap(i, bi + s); moved = true; break; }
+              }
+              if (!moved) {
+                for (let dist = 1; dist <= 3; dist++) {
+                  const nx = x + d * dist;
+                  if (nx < 0 || nx >= w) break;
+                  if (mat[row + nx] === EMPTY) { this.swap(i, row + nx); break; }
+                  if (mat[row + nx] !== ACID) break;
+                }
+              }
+            }
+            continue;
+          }
+
+          if (m === LAVA) {
+            let solid = false;
+            const nbrs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+            for (let ni = 0; ni < 4; ni++) {
+              const ax = x + nbrs[ni][0], ay = y + nbrs[ni][1];
+              if (ax < 0 || ax >= w || ay < 0 || ay >= h) continue;
+              const ti = ay * w + ax, tm = mat[ti];
+              if (tm === WATER) {
+                mat[i] = OBSIDIAN; mat[ti] = STEAM; life[ti] = this.randInt(100, 195); stamp[ti] = 1;
+                hissEvt = true; solid = true; break;
+              }
+              if (IS_FLAMMABLE[tm] && Math.random() < 0.25) this.setCell(ax, ay, FIRE, this.randInt(30, 56));
+              else if (tm === ICE && Math.random() < 0.3) { mat[ti] = WATER; life[ti] = 0; }
+              else if (tm === POWDER) this.explode(ax, ay, 8);
+              else if (tm === STONE && Math.random() < 0.0005) { mat[ti] = LAVA; life[ti] = 0; }
+              else if (tm === SAND && Math.random() < 0.001) { mat[ti] = GLASS; life[ti] = 0; }
+            }
+            if (solid) continue;
+            if (aboveOk && mat[i - w] === EMPTY && Math.random() < 0.01) {
+              this.setCell(x, y - 1, Math.random() < 0.55 ? SPARK : SMOKE);
+            }
+            if (Math.random() < 0.52) continue;
+            if (belowOk) {
+              const bi = i + w, bm = mat[bi];
+              if (bm === EMPTY || bm === OIL || bm === STEAM || bm === SMOKE || bm === FIRE) {
+                this.swap(i, bi); continue;
+              }
+              const d = Math.random() < 0.5 ? 1 : -1;
+              let moved = false;
+              for (const s of [d, -d]) {
+                const nx = x + s;
+                if (nx >= 0 && nx < w && mat[bi + s] === EMPTY) { this.swap(i, bi + s); moved = true; break; }
+              }
+              if (!moved) {
+                const nx = x + d;
+                if (nx >= 0 && nx < w && mat[row + nx] === EMPTY) this.swap(i, row + nx);
+              }
+            }
+            continue;
+          }
+
+          if (m === PLANT) {
+            let e = life[i];
+            if (e > 0 && Math.random() < 0.022) {
+              let hasW = false, pn = 0;
+              if (aboveOk) { const am = mat[i - w]; if (am === WATER) hasW = true; else if (am === PLANT || am === WOOD || am === FLOWER) pn++; }
+              if (belowOk) { const bm = mat[i + w]; if (bm === WATER) hasW = true; else if (bm === PLANT || bm === WOOD || bm === FLOWER) pn++; }
+              if (x > 0) { const lm = mat[i - 1]; if (lm === WATER) hasW = true; else if (lm === PLANT || lm === WOOD || lm === FLOWER) pn++; }
+              if (x + 1 < w) { const rm = mat[i + 1]; if (rm === WATER) hasW = true; else if (rm === PLANT || rm === WOOD || rm === FLOWER) pn++; }
+              if (hasW) e = Math.min(64, e + 6);
+              if (pn < 3 && y > 6) {
+                const ox = Math.floor(Math.random() * 3) - 1;
+                const oy = Math.random() < 0.72 ? -1 : 0;
+                const nx = x + ox, ny = y + oy;
+                if (nx >= 0 && nx < w && ny >= 2 && ny < h && mat[ny * w + nx] === EMPTY) {
+                  if (e <= 5 && Math.random() < 0.28) this.setCell(nx, ny, FLOWER);
+                  else this.setCell(nx, ny, PLANT, Math.max(0, e - this.randInt(2, 5)));
+                  life[i] = Math.max(0, e - 4);
+                }
+              }
+            }
+            continue;
+          }
+
+          if (m === FIRE || m === SPARK) {
+            const lf = life[i];
+            if (lf <= 1) {
+              if (m === FIRE && Math.random() < 0.30) { mat[i] = SMOKE; life[i] = this.randInt(45, 95); }
+              else { mat[i] = EMPTY; life[i] = 0; }
+              continue;
+            }
+            life[i] = lf - (m === FIRE ? 1 : this.randInt(1, 2));
+            const nbrs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+            for (let ni = 0; ni < 4; ni++) {
+              const ax = x + nbrs[ni][0], ay = y + nbrs[ni][1];
+              if (ax < 0 || ax >= w || ay < 0 || ay >= h) continue;
+              const ti = ay * w + ax, tm = mat[ti];
+              if (IS_FLAMMABLE[tm]) {
+                const ch = tm === OIL ? 0.38 : (tm === WOOD ? 0.045 : 0.14);
+                if (Math.random() < ch) this.setCell(ax, ay, FIRE, this.randInt(28, 56));
+              } else if (tm === WATER && Math.random() < 0.22) {
+                this.setCell(ax, ay, STEAM); hissEvt = true;
+                if (m === FIRE) { mat[i] = STEAM; break; }
+              } else if (tm === ICE && Math.random() < 0.16) {
+                mat[ti] = WATER; life[ti] = 0;
+              } else if (tm === POWDER) {
+                this.explode(ax, ay, 8);
+              }
+            }
+            if (aboveOk && Math.random() < (m === FIRE ? 0.78 : 0.85)) {
+              const ox = this.pick([-1, 0, 0, 1]);
+              const nx = x + ox;
+              if (nx >= 0 && nx < w) {
+                const ai = i - w + ox;
+                if (mat[ai] === EMPTY || mat[ai] === SMOKE) this.swap(i, ai);
+              }
+            }
+            continue;
+          }
+
+          if (m === SMOKE) {
+            const lf = life[i];
+            if (lf <= 1 || y === 0) { mat[i] = EMPTY; life[i] = 0; continue; }
+            life[i] = lf - 1;
+            if (aboveOk && Math.random() < 0.65) {
+              const windBias = Math.random() < Math.abs(this.wind) * 0.25 ? (this.wind >= 0 ? 1 : -1) : this.pick([-1, 0, 1]);
+              const nx = x + windBias;
+              if (nx >= 0 && nx < w && mat[i - w + windBias] === EMPTY) this.swap(i, i - w + windBias);
+            }
+            continue;
+          }
+
+          if (m === STEAM) {
+            const lf = life[i];
+            if (lf <= 1) {
+              if (y < h * 0.34 && Math.random() < 0.68) { mat[i] = WATER; life[i] = 0; }
+              else { mat[i] = EMPTY; life[i] = 0; }
+              continue;
+            }
+            life[i] = lf - 1;
+            if (y <= 4) {
+              if (Math.random() < 0.04) { mat[i] = WATER; life[i] = 0; continue; }
+              const ox = this.pick([-1, 1]);
+              const nx = x + ox;
+              if (nx >= 0 && nx < w && mat[row + nx] === EMPTY) this.swap(i, row + nx);
+              continue;
+            }
+            if (aboveOk && Math.random() < 0.7) {
+              const ox = Math.random() < Math.abs(this.wind) * 0.22 ? (this.wind >= 0 ? 1 : -1) : this.pick([-1, 0, 1]);
+              const nx = x + ox;
+              if (nx >= 0 && nx < w && mat[i - w + ox] === EMPTY) this.swap(i, i - w + ox);
+            } else if (Math.random() < 0.45) {
+              const ox = this.pick([-1, 1]);
+              const nx = x + ox;
+              if (nx >= 0 && nx < w && mat[row + nx] === EMPTY) this.swap(i, row + nx);
+            }
+          }
+        }
+      }
+
+      if (hissEvt && this.hooks.onHiss) this.hooks.onHiss();
+      if (fizzEvt && this.hooks.onFizz) this.hooks.onFizz();
+      this._updateCreatures();
+      this.particleCount = count;
+      this.lavaCount = lavaC;
+      this.fireCount = fireC;
+      this.waterCount = waterC;
+    }
+
+    serialize(themeIdx) {
+      // Compact run-length encoding for instant localStorage saves
+      const rle = arr => {
+        const out = [];
+        let cur = arr[0], run = 1;
+        for (let i = 1; i < arr.length; i++) {
+          if (arr[i] === cur && run < 65535) run++;
+          else { out.push(cur, run); cur = arr[i]; run = 1; }
+        }
+        out.push(cur, run);
+        return out;
+      };
+      return {
+        v: 1, w: this.w, h: this.h,
+        presetIdx: this.presetIdx, themeIdx, weather: this.weather, tick: this.tick,
+        mat: rle(this.mat), life: rle(this.life),
+        emitters: this.emitters, clouds: this.clouds,
+        birds: this.birds, fish: this.fish, ants: this.ants, fireflies: this.fireflies,
+      };
+    }
+
+    deserialize(data) {
+      const dec = (rle, len) => {
+        const out = new Uint8Array(len);
+        let p = 0;
+        for (let i = 0; i < rle.length; i += 2) {
+          out.fill(rle[i], p, p + rle[i + 1]);
+          p += rle[i + 1];
+        }
+        return out;
+      };
+      if (!data || data.w !== this.w || data.h !== this.h) throw new Error("Size mismatch");
+      const n = this.w * this.h;
+      this.mat = dec(data.mat, n);
+      this.life = dec(data.life, n);
+      this.var = new Uint8Array(n);
+      for (let i = 0; i < n; i++) this.var[i] = Math.floor(Math.random() * 256);
+      this.presetIdx = data.presetIdx ?? 0;
+      this.weather = (data.weather ?? 0) % WEATHER_NAMES.length;
+      this.tick = data.tick ?? 0;
+      this.emitters = data.emitters ?? [];
+      this.clouds = data.clouds?.length ? data.clouds : [];
+      if (!this.clouds.length) this._initClouds();
+      this.birds = data.birds ?? [];
+      this.fish = data.fish ?? [];
+      this.ants = data.ants ?? [];
+      this.fireflies = data.fireflies ?? [];
+      this.bolts = [];
+      this.ripples = [];
+      return (data.themeIdx ?? 0) % SKY_THEMES.length;
+    }
+  }
+
+  // Export core for Node headless checks if run outside browser
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { SandWorld, SoundEngine, EMPTY, SAND, WATER, STONE, WOOD, FIRE, LAVA, OBSIDIAN, OIL, ACID, POWDER, PLANT, SEED, ICE, GLASS, STEAM };
+    return;
+  }
+
+  // -------------------------------------------------------------------------
+  // Browser Renderer (Pixel Offscreen + Crisp Overlay Lighting & Wildlife)
+  // -------------------------------------------------------------------------
+  const SIM_W = 240, SIM_H = 140;
+  const stage = document.getElementById("stage");
+  const ctx = stage.getContext("2d", { alpha: false });
+
+  const offCanvas = document.createElement("canvas");
+  offCanvas.width = SIM_W;
+  offCanvas.height = SIM_H;
+  const offCtx = offCanvas.getContext("2d");
+  const imgData = offCtx.createImageData(SIM_W, SIM_H);
+  const pix32 = new Uint32Array(imgData.data.buffer);
+
+  const sound = new SoundEngine();
+  const world = new SandWorld(SIM_W, SIM_H, {
+    onThunder: () => sound.playThunder(),
+    onExplosion: () => sound.playExplosion(),
+    onHiss: () => sound.playSteamHiss(),
+    onFizz: () => sound.playAcidFizz(),
+    onFireworkLaunch: () => sound.playFireworkLaunch(),
+    onFireworkBurst: () => sound.playFireworkBurst(),
+    onMeteorWhoosh: () => sound.playMeteorWhoosh(),
+    onMeteorImpact: () => sound.playMeteorImpact(),
+    onLaser: () => sound.playLaserPulse(),
+    onMoonCall: () => sound.playMoonCall(),
+    onMoonImpact: () => sound.playMoonImpact(),
+  });
+  world.loadPreset(0);
+
+  let themeIdx = 0;
+  let dayCycle = false;
+  let dayPhase = 0.0; // 0..4 spanning SKY_THEMES seamlessly
+  let curSky = { ...SKY_THEMES[0] };
+  let curSunX = SIM_W * 0.74, curSunY = SIM_H * 0.21;
+  let brushIdx = 0;
+  let brushRadius = 4;
+  let paused = false;
+  let pointerSim = null;
+  let pointerDown = false;
+  let pointerErase = false;
+  let lastPaint = null;
+  let stars = [];
+  let skyCacheKey = "";
+  let skyBuf = new Uint32Array(SIM_W * SIM_H);
+  let dpr = 1, viewW = 1, viewH = 1, scaleX = 1, scaleY = 1;
+
+  function lerpArr3(a, b, t) {
+    return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+  }
+
+  function updateSkyPalette() {
+    if (!dayCycle) {
+      curSky = SKY_THEMES[themeIdx];
+      curSunX = SIM_W * 0.74;
+      curSunY = SIM_H * 0.21;
+      return;
+    }
+    const order = [1, 2, 0, 3]; // Daylight -> Sunset -> Twilight -> Midnight -> Daylight
+    const p = ((dayPhase % 4) + 4) % 4;
+    const i0 = Math.floor(p), i1 = (i0 + 1) % 4, t = p - i0;
+    const a = SKY_THEMES[order[i0]], b = SKY_THEMES[order[i1]];
+    curSky = {
+      name: a.name,
+      zen: lerpArr3(a.zen, b.zen, t),
+      mid: lerpArr3(a.mid, b.mid, t),
+      hor: lerpArr3(a.hor, b.hor, t),
+      body: lerpArr3(a.body, b.body, t),
+      starChance: lerp(a.starChance, b.starChance, t),
+      glow: lerp(a.glow, b.glow, t),
+      nightChimes: t < 0.5 ? a.nightChimes : b.nightChimes,
+    };
+    themeIdx = order[i0];
+    const arc = (p / 4) * Math.PI * 2;
+    curSunX = SIM_W * (0.5 + 0.36 * Math.sin(arc));
+    curSunY = SIM_H * (0.28 - 0.16 * Math.cos(arc));
+  }
+
+  function buildSky() {
+    updateSkyPalette();
+    const key = dayCycle ? `c:${Math.floor(dayPhase * 28)}` : `t:${themeIdx}`;
+    if (key === skyCacheKey) return;
+    skyCacheKey = key;
+    const th = curSky;
+    if (!stars.length) {
+      for (let y = 0; y < Math.floor(SIM_H * 0.54); y++) {
+        for (let x = 0; x < SIM_W; x++) {
+          if (Math.random() < 0.024) {
+            stars.push({ x, y, lum: 150 + Math.random() * 105, phase: Math.random() * 6.28, gate: Math.random() * 0.03 });
+          }
+        }
+      }
+    }
+    const sunX = curSunX, sunY = curSunY;
+    const sunR = 9.5, sunR2 = sunR * sunR;
+    for (let y = 0; y < SIM_H; y++) {
+      const t = y / (SIM_H - 1);
+      const a = t < 0.55 ? th.zen : th.mid;
+      const b = t < 0.55 ? th.mid : th.hor;
+      const lt = t < 0.55 ? t / 0.55 : (t - 0.55) / 0.45;
+      const br = lerp(a[0], b[0], lt), bg = lerp(a[1], b[1], lt), bb = lerp(a[2], b[2], lt);
+      const row = y * SIM_W;
+      for (let x = 0; x < SIM_W; x++) {
+        let r = br, g = bg, bl = bb;
+        const dx = x - sunX, dy = (y - sunY) * 1.05;
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= sunR2) {
+          r = th.body[0]; g = th.body[1]; bl = th.body[2];
+        } else if (d2 <= sunR2 * 22) {
+          const glow = Math.exp(-d2 / (sunR2 * 6.5)) * 0.36;
+          r += (th.body[0] - r) * glow;
+          g += (th.body[1] - g) * glow;
+          bl += (th.body[2] - bl) * glow;
+        }
+        skyBuf[row + x] = abgr(r | 0, g | 0, bl | 0);
+      }
+    }
+  }
+
+  function resizeCanvas() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    stage.width = Math.floor(viewW * dpr);
+    stage.height = Math.floor(viewH * dpr);
+    stage.style.width = viewW + "px";
+    stage.style.height = viewH + "px";
+    scaleX = viewW / SIM_W;
+    scaleY = viewH / SIM_H;
+  }
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+
+  function renderFrame() {
+    buildSky();
+    const t = world.tick;
+    const mat = world.mat, life = world.life, vr = world.var;
+    const flash = world.flashFrames > 0 ? world.flashFrames * 14 : 0;
+
+    // 1. Write crisp simulation pixels into Uint32 ImageData
+    for (let y = 0; y < SIM_H; y++) {
+      const row = y * SIM_W;
+      for (let x = 0; x < SIM_W; x++) {
+        const i = row + x;
+        const m = mat[i];
+        if (m === EMPTY) {
+          let c = skyBuf[i];
+          if (flash > 0) {
+            const fc = world.skyFlashCol;
+            const fr = fc ? Math.floor((fc[0] / 255) * flash * 1.1) : flash;
+            const fg = fc ? Math.floor((fc[1] / 255) * flash * 1.1) : flash;
+            const fb = fc ? Math.floor((fc[2] / 255) * flash * 1.1) : flash + 12;
+            c = abgr((c & 255) + fr, ((c >> 8) & 255) + fg, ((c >> 16) & 255) + fb);
+          }
+          pix32[i] = c;
+          continue;
+        }
+        const v = vr[i], lf = life[i];
+        switch (m) {
+          case SAND: {
+            const sh = (v & 31) - 15;
+            pix32[i] = abgr(224 + sh, 190 + sh, 108 + (sh >> 1));
+            break;
+          }
+          case WATER: {
+            const airAbove = y > 0 && (mat[i - SIM_W] === EMPTY || mat[i - SIM_W] === STEAM || mat[i - SIM_W] === SMOKE);
+            const airBelow = y + 1 < SIM_H && mat[i + SIM_W] === EMPTY;
+            if (airAbove && airBelow) { pix32[i] = abgr(178, 232, 255); break; }
+            const sh = Math.sin(t * 0.14 + x * 0.25 + v * 0.1) * 14;
+            if (airAbove) { pix32[i] = abgr(126 + sh, 218 + sh, 252); break; }
+            const depth = (y >= 4 && mat[i - SIM_W] === WATER && mat[i - SIM_W * 3] === WATER) ? 22 : 0;
+            pix32[i] = abgr(26 + sh * 0.4, 118 - depth + sh, 204 - depth * 0.5);
+            break;
+          }
+          case STONE: {
+            const band = ((y + (v >> 5)) % 7) * 2.5;
+            const sh = (v & 31) - 15;
+            pix32[i] = abgr(100 + sh + band, 106 + sh + band, 118 + sh + band);
+            break;
+          }
+          case WOOD: {
+            const grain = ((x + (v >> 4)) % 4) * 7;
+            const sh = (v & 15) - 7;
+            pix32[i] = abgr(138 - grain + sh, 88 - (grain >> 1) + sh, 50 + sh);
+            break;
+          }
+          case OBSIDIAN: {
+            const sh = v & 15;
+            pix32[i] = abgr(34 + sh, 28 + sh, 48 + (sh << 1));
+            break;
+          }
+          case OIL: {
+            const sheen = ((x + y + (t >> 2)) & 7) === 0;
+            pix32[i] = sheen ? abgr(76, 62, 86) : abgr(44 + (v & 7), 38 + (v & 7), 34);
+            break;
+          }
+          case ACID: {
+            const p = (t + v) & 15;
+            pix32[i] = abgr(88 + (p << 1), 232 + p, 46 + (p << 1));
+            break;
+          }
+          case POWDER: {
+            const sh = (v & 15) - 7;
+            pix32[i] = abgr(78 + sh, 74 + sh, 84 + sh);
+            break;
+          }
+          case PLANT: {
+            const sh = (v & 31) - 14;
+            pix32[i] = abgr(54 + (sh >> 1), 168 + sh, 66 + (sh >> 1));
+            break;
+          }
+          case SEED:
+            pix32[i] = abgr(156, 200, 88);
+            break;
+          case FLOWER: {
+            const fc = FLOWER_COLORS[lf % FLOWER_COLORS.length];
+            pix32[i] = abgr(fc[0], fc[1], fc[2]);
+            break;
+          }
+          case ICE: {
+            const sh = v & 15;
+            pix32[i] = abgr(162 + sh, 224 + (sh >> 1), 255);
+            break;
+          }
+          case GLASS: {
+            pix32[i] = (x - y) % 13 === 0 ? abgr(222, 248, 255) : abgr(148, 208, 222);
+            break;
+          }
+          case LAVA: {
+            const wave = Math.sin(t * 0.18 + v * 0.2 + x * 0.22) * 32;
+            pix32[i] = (v & 7) > 4 ? abgr(255, 204 + wave * 0.5, 64) : abgr(255, 86 + wave, 18);
+            break;
+          }
+          case FIRE: {
+            const ratio = lf / 48;
+            if (ratio > 0.72) pix32[i] = abgr(255, 246, 178);
+            else if (ratio > 0.42) pix32[i] = abgr(255, 168 + (v & 31), 36);
+            else pix32[i] = abgr(224 + (v & 31), 66, 20);
+            break;
+          }
+          case SPARK:
+            pix32[i] = (t & 1) ? abgr(255, 246, 160) : abgr(255, 184, 62);
+            break;
+          case SMOKE: {
+            const b = 56 + (v & 15) + Math.min(40, lf >> 2);
+            pix32[i] = abgr(b, b, b + 6);
+            break;
+          }
+          case STEAM: {
+            const b = 180 + (v & 31);
+            pix32[i] = abgr(b, b + 6, b + 14);
+            break;
+          }
+          case ASH: {
+            const sh = v & 15;
+            pix32[i] = abgr(112 + sh, 108 + sh, 104 + sh);
+            break;
+          }
+        }
+      }
+    }
+
+    offCtx.putImageData(imgData, 0, 0);
+
+    // 2. Upscale cleanly with subtle screen shake on explosions/thunder
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (world.shake > 0.1) {
+      ctx.translate((Math.random() - 0.5) * world.shake * 2, (Math.random() - 0.5) * world.shake * 2);
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(offCanvas, 0, 0, viewW, viewH);
+
+    // 3. HD Overlay: twinkling stars & shooting stars (only where sky is EMPTY)
+    const th = curSky;
+    if (th.starChance > 0.001) {
+      for (const s of stars) {
+        if (s.gate > th.starChance || mat[s.y * SIM_W + s.x] !== EMPTY) continue;
+        const vis = Math.min(1, th.starChance / 0.016);
+        const alpha = Math.max(0.12, Math.min(1.0, ((s.lum + Math.sin(t * 0.08 + s.phase) * 65) / 255) * vis));
+        ctx.fillStyle = `rgba(240,246,255,${alpha.toFixed(2)})`;
+        ctx.fillRect(s.x * scaleX, s.y * scaleY, Math.max(1.5, scaleX * 0.55), Math.max(1.5, scaleY * 0.55));
+      }
+    }
+    for (const st of world.shootingStars) {
+      const a = st.life / st.maxLife;
+      const hx = st.x * scaleX, hy = st.y * scaleY;
+      const tx = (st.x - st.vx * 6) * scaleX, ty = (st.y - st.vy * 6) * scaleY;
+      const grad = ctx.createLinearGradient(hx, hy, tx, ty);
+      grad.addColorStop(0, `rgba(255,252,235,${(a * 0.95).toFixed(2)})`);
+      grad.addColorStop(1, "rgba(180,220,255,0)");
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(hx, hy);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+    }
+
+    // 4. Soft multi-lobe clouds (or cosmic nebula wisps in Earth Blaster theme)
+    if (th.nebula) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const nebulas = [
+        [viewW * 0.22, viewH * 0.28, viewW * 0.26, viewH * 0.14, "rgba(138,48,210,0.16)"],
+        [viewW * 0.72, viewH * 0.24, viewW * 0.24, viewH * 0.15, "rgba(28,176,240,0.15)"],
+        [viewW * 0.50, viewH * 0.42, viewW * 0.30, viewH * 0.16, "rgba(220,64,160,0.09)"],
+      ];
+      for (const [nx, ny, rx, ry, col] of nebulas) {
+        const g = ctx.createRadialGradient(nx + Math.sin(t * 0.005 + ny) * 18, ny, 0, nx, ny, Math.max(rx, ry));
+        g.addColorStop(0, col);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(nx, ny, rx, ry, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Curved orbital planet atmospheric rim glowing behind lower horizon
+      ctx.strokeStyle = "rgba(76,220,255,0.22)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(viewW * 0.5, viewH * 1.48, viewW * 0.78, viewH * 0.62, 0, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      const cloudCol = world.weather === 2 ? "44,50,72"
+        : (world.weather === 1 ? (themeIdx === 1 ? "150,168,194" : "78,88,116")
+        : (themeIdx === 1 ? "244,248,255" : (themeIdx === 2 ? "232,148,132" : "104,96,136")));
+      const cloudAlpha = world.weather === 2 ? 0.78 : (world.weather === 1 ? 0.62 : 0.42);
+      for (const c of world.clouds) {
+        const cx = c.x * scaleX, cy = (c.y + c.h * 0.5) * scaleY;
+        const rx = c.w * 0.5 * scaleX, ry = c.h * 0.55 * scaleY;
+        ctx.fillStyle = `rgba(${cloudCol},${cloudAlpha})`;
+        for (let lobe = -1; lobe <= 1; lobe++) {
+          ctx.beginPath();
+          const lx = cx + lobe * rx * 0.46;
+          const ly = cy + (lobe === 0 ? -ry * 0.18 : ry * 0.14);
+          ctx.ellipse(lx, ly, rx * (lobe === 0 ? 0.58 : 0.46), ry * (lobe === 0 ? 0.95 : 0.72), 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // 5. Additive ambient bloom around lava, fire, and fireflies
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const glowStr = th.glow;
+    if (glowStr > 0) {
+      // Sample emissive clusters on a stride for silky 60fps bloom
+      for (let y = 0; y < SIM_H; y += 3) {
+        const row = y * SIM_W;
+        for (let x = 0; x < SIM_W; x += 3) {
+          const m = mat[row + x];
+          if (m !== LAVA && m !== FIRE && m !== ACID) continue;
+          const gx = x * scaleX, gy = y * scaleY;
+          const rad = (m === LAVA ? 36 : (m === FIRE ? 24 : 20)) * (scaleX / 5.2 + 0.5);
+          const col = m === LAVA
+            ? `rgba(255,96,24,${(0.11 * glowStr).toFixed(3)})`
+            : (m === FIRE
+              ? `rgba(255,152,38,${(0.095 * glowStr).toFixed(3)})`
+              : `rgba(82,255,70,${(0.045 * glowStr).toFixed(3)})`);
+          const grad = ctx.createRadialGradient(gx, gy, 0, gx, gy, rad);
+          grad.addColorStop(0, col);
+          grad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(gx, gy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Fireflies (dusk/sunset/midnight)
+    if (th.nightChimes) {
+      for (const ff of world.fireflies) {
+        const pulse = 0.45 + 0.55 * Math.sin(ff.phase);
+        if (pulse < 0.25) continue;
+        const fx = ff.x * scaleX, fy = ff.y * scaleY;
+        const rad = 16 * pulse;
+        const grad = ctx.createRadialGradient(fx, fy, 0, fx, fy, rad);
+        grad.addColorStop(0, `rgba(225,255,130,${(0.62 * pulse).toFixed(2)})`);
+        grad.addColorStop(0.35, `rgba(180,235,88,${(0.22 * pulse).toFixed(2)})`);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(fx, fy, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255,255,210,${pulse.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // 6. Subtle rain streak overlay
+    if (world.weather >= 1) {
+      const streaks = world.weather === 1 ? 26 : 64;
+      ctx.strokeStyle = world.weather === 2 ? "rgba(186,222,255,0.28)" : "rgba(186,226,255,0.18)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      const sl = world.wind * 7;
+      for (let k = 0; k < streaks; k++) {
+        const rx = ((k * 137 + t * (4 + world.wind * 2.5)) % (viewW + 120)) - 60;
+        const ry = ((k * 89 + t * (16 + world.weather * 7)) % (viewH + 60)) - 30;
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx + sl, ry + 16 + world.weather * 6);
+      }
+      ctx.stroke();
+    }
+
+    // 7. Wildlife overlays: Koi fish, ants, flapping birds
+    for (const f of world.fish) {
+      const fx = f.x * scaleX, fy = f.y * scaleY;
+      const dir = f.vx >= 0 ? 1 : -1;
+      const wag = Math.sin(f.phase) * 2.2;
+      const len = f.size * scaleX * 0.8;
+      ctx.fillStyle = f.finColor;
+      ctx.beginPath();
+      ctx.moveTo(fx - dir * len * 0.5, fy);
+      ctx.lineTo(fx - dir * len * 1.4, fy - 3 + wag);
+      ctx.lineTo(fx - dir * len * 1.4, fy + 3 + wag);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = f.color;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, len * 0.9, Math.max(2.6, scaleY * 0.42), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (const a of world.ants) {
+      const ax = a.x * scaleX, ay = a.y * scaleY;
+      ctx.fillStyle = "#c84f3b";
+      ctx.fillRect(ax - 1.5, ay - 2, 3.5, 2.5);
+      if (a.carryingSeed) {
+        ctx.fillStyle = "#91f068";
+        ctx.fillRect(ax - 1, ay - 5, 3, 3);
+      }
+    }
+
+    for (const b of world.birds) {
+      const bx = b.x * scaleX, by = b.y * scaleY;
+      const flap = b.perchTimer > 0 ? 0 : Math.sin(b.wingPhase) * 4.8;
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      if (b.perchTimer > 0) {
+        ctx.fillStyle = b.color;
+        ctx.arc(bx, by - 1, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.moveTo(bx - 7, by + flap);
+        ctx.quadraticCurveTo(bx - 2, by - 3, bx, by);
+        ctx.quadraticCurveTo(bx + 2, by - 3, bx + 7, by + flap);
+        ctx.stroke();
+      }
+    }
+
+    // 8. Shockwave / lightning ripples
+    for (const rp of world.ripples) {
+      ctx.strokeStyle = `rgba(${rp.col},${(rp.life * 0.55).toFixed(2)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(rp.x * scaleX, rp.y * scaleY, rp.r * scaleX, rp.r * scaleY, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 9. Lightning bolts with electric glow
+    for (const bolt of world.bolts) {
+      const a = bolt.ttl / bolt.maxTtl;
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = `rgba(110,205,255,${(a * 0.55).toFixed(2)})`;
+      ctx.lineWidth = bolt.main ? 8 : 4;
+      ctx.beginPath();
+      bolt.pts.forEach(([px, py], i) => {
+        if (i === 0) ctx.moveTo(px * scaleX, py * scaleY);
+        else ctx.lineTo(px * scaleX, py * scaleY);
+      });
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(246,252,255,${Math.min(1, a * 1.2).toFixed(2)})`;
+      ctx.lineWidth = bolt.main ? 2.4 : 1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 9b. Rippling sunpath / moonpath reflection on lagoon water surfaces
+    const refR = Math.round(th.body[0]), refG = Math.round(th.body[1]), refB = Math.round(th.body[2]);
+    const refBaseX = Math.floor(curSunX);
+    for (let y = Math.floor(SIM_H * 0.52); y < SIM_H - 2; y += 2) {
+      const row = y * SIM_W;
+      const spread = 6 + Math.floor((y - SIM_H * 0.5) * 0.25);
+      const shim = Math.sin(t * 0.14 + y * 0.7);
+      if (shim < -0.25) continue;
+      for (let x = Math.max(0, refBaseX - spread); x < Math.min(SIM_W, refBaseX + spread); x++) {
+        if (mat[row + x] === WATER && (y === 0 || mat[row - SIM_W + x] === EMPTY || mat[row - SIM_W + x] === WATER)) {
+          const distFade = 1 - Math.abs(x - refBaseX) / spread;
+          if (distFade > 0.1 && (x + Math.floor(shim * 3)) % 3 === 0) {
+            ctx.fillStyle = `rgba(${refR},${refG},${refB},${(0.16 * distFade * (0.6 + 0.4 * shim)).toFixed(3)})`;
+            ctx.fillRect(x * scaleX, y * scaleY, scaleX * 2.2, Math.max(1.5, scaleY * 0.7));
+          }
+        }
+      }
+    }
+
+    // 9c. Bioluminescent fish wake sparkles at dusk/midnight
+    if (th.nightChimes && world.fishTrails.length) {
+      for (const tr of world.fishTrails) {
+        const a = tr.life / tr.maxLife;
+        ctx.fillStyle = `rgba(118,248,255,${(a * 0.45).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(tr.x * scaleX, tr.y * scaleY, 2.2 * a + 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 9d. Firework rockets & chrysanthemum burst particles
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const fw of world.fireworks) {
+      const fx = fw.x * scaleX, fy = fw.y * scaleY;
+      ctx.fillStyle = `rgb(${fw.col[0]},${fw.col[1]},${fw.col[2]})`;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      const grad = ctx.createRadialGradient(fx, fy, 0, fx, fy, 14);
+      grad.addColorStop(0, `rgba(${fw.col[0]},${fw.col[1]},${fw.col[2]},0.55)`);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const pt of world.burstParts) {
+      const a = Math.max(0, pt.life / pt.maxLife);
+      const px = pt.x * scaleX, py = pt.y * scaleY;
+      ctx.strokeStyle = `rgba(${pt.col[0]},${pt.col[1]},${pt.col[2]},${(a * 0.72).toFixed(2)})`;
+      ctx.lineWidth = Math.max(1, 2.4 * a);
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo((pt.x - pt.vx * 2.2) * scaleX, (pt.y - pt.vy * 2.2) * scaleY);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(255,255,245,${(a * 0.9).toFixed(2)})`;
+      ctx.fillRect(px - 1, py - 1, 2.2, 2.2);
+    }
+
+    // 9e. Blazing meteors
+    for (const mt of world.meteors) {
+      const mx = mt.x * scaleX, my = mt.y * scaleY;
+      const tailX = (mt.x - mt.vx * 11) * scaleX, tailY = (mt.y - mt.vy * 11) * scaleY;
+      const grad = ctx.createLinearGradient(mx, my, tailX, tailY);
+      grad.addColorStop(0, "rgba(255,248,200,0.95)");
+      grad.addColorStop(0.4, "rgba(255,140,42,0.65)");
+      grad.addColorStop(1, "rgba(255,60,10,0)");
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 14;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.lineTo(tailX, tailY);
+      ctx.stroke();
+
+      const halo = ctx.createRadialGradient(mx, my, 0, mx, my, 44);
+      halo.addColorStop(0, "rgba(255,244,180,0.95)");
+      halo.addColorStop(0.35, "rgba(255,112,28,0.5)");
+      halo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(mx, my, 44, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 9e-b. Moondrop — colossal cratered silver-blue Moon with atmospheric entry glow
+    for (const mn of world.moons) {
+      const mx = mn.x * scaleX, my = mn.y * scaleY;
+      const rad = mn.r * Math.min(scaleX, scaleY);
+      ctx.save();
+      // Atmospheric entry heating halo around lower hemisphere
+      const entry = Math.max(0.25, Math.min(1.0, (mn.y + mn.r) / (SIM_H * 0.6)));
+      const corona = ctx.createRadialGradient(mx, my + rad * 0.25, rad * 0.72, mx, my + rad * 0.15, rad * 1.9);
+      corona.addColorStop(0, `rgba(216,238,255,${(0.55 * entry).toFixed(2)})`);
+      corona.addColorStop(0.42, `rgba(120,178,255,${(0.28 * entry).toFixed(2)})`);
+      corona.addColorStop(0.75, `rgba(255,158,92,${(0.18 * entry).toFixed(2)})`);
+      corona.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = corona;
+      ctx.beginPath();
+      ctx.arc(mx, my, rad * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Main lunar disc shading
+      ctx.translate(mx, my);
+      ctx.rotate(mn.rot);
+      const disc = ctx.createRadialGradient(-rad * 0.28, -rad * 0.28, rad * 0.08, 0, 0, rad);
+      disc.addColorStop(0, "#f2f6ff");
+      disc.addColorStop(0.58, "#c0cadf");
+      disc.addColorStop(1, "#6b7794");
+      ctx.fillStyle = disc;
+      ctx.beginPath();
+      ctx.arc(0, 0, rad, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle craters
+      for (const [cxr, cyr, rr] of mn.craters) {
+        const crx = cxr * rad, cry = cyr * rad, crr = rr * rad;
+        ctx.fillStyle = "rgba(72,82,108,0.42)";
+        ctx.beginPath();
+        ctx.arc(crx, cry, crr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(240,248,255,0.28)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(crx - 1, cry - 1, crr * 0.92, Math.PI * 0.85, Math.PI * 1.95);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 9f. Orbiting satellites (Earth Planet preset)
+    if (world.satellites.length) {
+      const pcx = SIM_W * 0.5 * scaleX, pcy = SIM_H * 0.54 * scaleY;
+      for (const sat of world.satellites) {
+        const lx = Math.cos(sat.ang) * sat.rx * scaleX;
+        const ly = Math.sin(sat.ang) * sat.ry * scaleY;
+        const sx = pcx + lx * Math.cos(sat.tilt) - ly * Math.sin(sat.tilt);
+        const sy = pcy + lx * Math.sin(sat.tilt) + ly * Math.cos(sat.tilt);
+        ctx.fillStyle = "rgba(76,242,255,0.65)";
+        ctx.fillRect(sx - 9, sy - 1.5, 6, 3);
+        ctx.fillRect(sx + 3, sy - 1.5, 6, 3);
+        ctx.fillStyle = "#eaf7ff";
+        ctx.fillRect(sx - 2.5, sy - 2.5, 5, 5);
+        ctx.fillStyle = "rgba(76,242,255,0.35)";
+        ctx.beginPath();
+        ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 9g. Orbital Blaster plasma laser beam
+    if (world.laserBeam) {
+      const lb = world.laserBeam;
+      const lx = lb.x * scaleX, ly = lb.y * scaleY;
+      const bw = Math.max(8, lb.r * scaleX * 2.2);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = "rgba(180,68,255,0.22)";
+      ctx.fillRect(lx - bw * 1.4, 0, bw * 2.8, ly);
+      ctx.fillStyle = "rgba(44,226,255,0.52)";
+      ctx.fillRect(lx - bw * 0.72, 0, bw * 1.44, ly);
+      ctx.fillStyle = "rgba(240,254,255,0.95)";
+      ctx.fillRect(lx - bw * 0.28, 0, bw * 0.56, ly);
+      const flare = ctx.createRadialGradient(lx, ly, 0, lx, ly, bw * 3.2);
+      flare.addColorStop(0, "rgba(255,255,255,0.95)");
+      flare.addColorStop(0.28, "rgba(76,242,255,0.75)");
+      flare.addColorStop(0.6, "rgba(255,96,210,0.32)");
+      flare.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = flare;
+      ctx.beginPath();
+      ctx.arc(lx, ly, bw * 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 9h. Swirling Vortex cyclone indicator while dragging Vortex tool
+    if (world.vortexPos) {
+      const vp = world.vortexPos;
+      const vx = vp.x * scaleX, vy = vp.y * scaleY;
+      ctx.save();
+      for (let ring = 0; ring < 3; ring++) {
+        const rad = vp.r * (0.35 + ring * 0.3) * scaleX;
+        const rot = t * 0.14 + ring * 2.1;
+        ctx.strokeStyle = `rgba(114,242,235,${(0.48 - ring * 0.12).toFixed(2)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(vx, vy, rad, rot, rot + Math.PI * 1.25);
+        ctx.stroke();
+      }
+      ctx.restore();
+      world.vortexPos = null;
+    }
+
+    // 10. Brush reticle
+    if (pointerSim) {
+      const col = BRUSH_PALETTE[brushIdx].hex;
+      ctx.strokeStyle = pointerErase ? "rgba(255,110,110,0.8)" : col;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(
+        pointerSim.x * scaleX, pointerSim.y * scaleY,
+        (brushRadius + (pointerErase ? 2 : 0)) * scaleX,
+        (brushRadius + (pointerErase ? 2 : 0)) * scaleY,
+        0, 0, Math.PI * 2
+      );
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // -------------------------------------------------------------------------
+  // UI Wiring & Controls
+  // -------------------------------------------------------------------------
+  const paletteEl = document.getElementById("palette");
+  const statsEl = document.getElementById("stats");
+  const toastEl = document.getElementById("toast");
+  const audioHint = document.getElementById("audio-hint");
+  const helpModal = document.getElementById("help-modal");
+  const btnAudio = document.getElementById("btn-audio");
+  const btnWeather = document.getElementById("btn-weather");
+  const btnTheme = document.getElementById("btn-theme");
+  const btnCycle = document.getElementById("btn-cycle");
+  const btnPreset = document.getElementById("btn-preset");
+  const btnPause = document.getElementById("btn-pause");
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1800);
+  }
+
+  const swatchBtns = BRUSH_PALETTE.map((item, idx) => {
+    const b = document.createElement("button");
+    b.className = "swatch" + (idx === brushIdx ? " selected" : "");
+    b.style.setProperty("--swatch-col", item.hex);
+    b.innerHTML = `<span class="dot"></span><span class="name">${item.name}</span><span class="kbd">${item.key.toUpperCase()}</span>`;
+    b.addEventListener("click", () => selectBrush(idx));
+    paletteEl.appendChild(b);
+    return b;
+  });
+
+  const sep = document.createElement("div");
+  sep.className = "sep";
+  paletteEl.appendChild(sep);
+
+  const brushWrap = document.createElement("label");
+  brushWrap.className = "brush-ctl";
+  brushWrap.innerHTML = `<span>r</span><input id="brush-range" type="range" min="1" max="14" value="${brushRadius}" /><span id="brush-val">${brushRadius}</span>`;
+  paletteEl.appendChild(brushWrap);
+  const brushRange = brushWrap.querySelector("#brush-range");
+  const brushVal = brushWrap.querySelector("#brush-val");
+  brushRange.addEventListener("input", () => {
+    brushRadius = Number(brushRange.value);
+    brushVal.textContent = brushRadius;
+  });
+
+  function selectBrush(idx) {
+    brushIdx = ((idx % BRUSH_PALETTE.length) + BRUSH_PALETTE.length) % BRUSH_PALETTE.length;
+    swatchBtns.forEach((b, i) => b.classList.toggle("selected", i === brushIdx));
+  }
+
+  function syncButtons() {
+    btnWeather.textContent = WEATHER_NAMES[world.weather];
+    btnWeather.classList.toggle("active", world.weather > 0);
+    btnTheme.textContent = SKY_THEMES[themeIdx].name;
+    btnCycle.classList.toggle("active", dayCycle);
+    btnCycle.textContent = dayCycle ? "Cycle On" : "Cycle";
+    btnPreset.textContent = PRESET_SHORT[world.presetIdx];
+    btnPause.textContent = paused ? "Resume" : "Pause";
+    btnPause.classList.toggle("active", paused);
+    btnAudio.textContent = sound.enabled ? "Sound On" : "Sound Off";
+    btnAudio.classList.toggle("audio-on", sound.enabled);
+    document.body.classList.toggle("earth-blaster", Boolean(SKY_THEMES[themeIdx].nebula));
+  }
+
+  function wakeAudioOnce() {
+    if (!sound.ctx) {
+      if (sound.setEnabled(true)) {
+        audioHint.classList.add("hidden");
+        syncButtons();
+        showToast("Ambient soundscape awake");
+      }
+    }
+  }
+
+  function toggleAudio() {
+    const ok = sound.setEnabled(!sound.enabled);
+    audioHint.classList.add("hidden");
+    syncButtons();
+    showToast(ok ? "Sound On" : "Sound Off");
+  }
+
+  function cycleWeather() {
+    world.weather = (world.weather + 1) % WEATHER_NAMES.length;
+    syncButtons();
+    showToast(`Weather: ${WEATHER_NAMES[world.weather]}`);
+  }
+
+  function cycleTheme() {
+    dayCycle = false;
+    themeIdx = (themeIdx + 1) % SKY_THEMES.length;
+    skyCacheKey = "";
+    syncButtons();
+    showToast(`Sky: ${SKY_THEMES[themeIdx].name}`);
+  }
+
+  function toggleDayCycle() {
+    dayCycle = !dayCycle;
+    if (dayCycle) {
+      const order = [1, 2, 0, 3];
+      dayPhase = Math.max(0, order.indexOf(themeIdx));
+    }
+    skyCacheKey = "";
+    syncButtons();
+    showToast(dayCycle ? "Day–Night cycle ON" : "Day–Night cycle OFF");
+  }
+
+  function downloadPNG() {
+    renderFrame();
+    const link = document.createElement("a");
+    link.download = `sandfall-${Date.now()}.png`;
+    link.href = stage.toDataURL("image/png");
+    link.click();
+    showToast("Saved PNG snapshot");
+  }
+
+  function nextPreset() {
+    world.loadPreset(world.presetIdx + 1);
+    if (world.presetIdx === 4) {
+      dayCycle = false;
+      themeIdx = 4; // Earth Blaster sky pairs naturally with Earth Planet!
+      skyCacheKey = "";
+    }
+    syncButtons();
+    showToast(`Preset: ${PRESET_NAMES[world.presetIdx]}`);
+  }
+
+  function saveScene() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(world.serialize(themeIdx)));
+      showToast("Saved scene to browser storage");
+    } catch {
+      showToast("Save failed (storage unavailable)");
+    }
+  }
+
+  function loadScene() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) { showToast("No saved scene yet"); return; }
+      themeIdx = world.deserialize(JSON.parse(raw));
+      skyCacheKey = "";
+      syncButtons();
+      showToast("Loaded saved scene");
+    } catch {
+      showToast("Failed to load scene");
+    }
+  }
+
+  btnAudio.addEventListener("click", toggleAudio);
+  btnWeather.addEventListener("click", cycleWeather);
+  btnTheme.addEventListener("click", cycleTheme);
+  btnCycle.addEventListener("click", toggleDayCycle);
+  btnPreset.addEventListener("click", nextPreset);
+  document.getElementById("btn-lightning").addEventListener("click", () => { wakeAudioOnce(); world.strikeLightning(); });
+  document.getElementById("btn-meteor").addEventListener("click", () => { wakeAudioOnce(); world.spawnMeteor(); showToast("Incoming meteor!"); });
+  document.getElementById("btn-moon").addEventListener("click", () => { wakeAudioOnce(); world.spawnMoondrop(); showToast("Moon falling from orbit!"); });
+  btnPause.addEventListener("click", () => { paused = !paused; syncButtons(); });
+  document.getElementById("btn-save").addEventListener("click", saveScene);
+  document.getElementById("btn-load").addEventListener("click", loadScene);
+  document.getElementById("btn-png").addEventListener("click", downloadPNG);
+  document.getElementById("btn-clear").addEventListener("click", () => { world.clear(); showToast("Cleared canvas"); });
+  document.getElementById("btn-help").addEventListener("click", () => helpModal.classList.toggle("open"));
+  document.getElementById("btn-help-close").addEventListener("click", () => helpModal.classList.remove("open"));
+  helpModal.addEventListener("click", e => { if (e.target === helpModal) helpModal.classList.remove("open"); });
+
+  // Pointer painting & special tools
+  function applyBrushDown(p, erase) {
+    const id = erase ? EMPTY : BRUSH_PALETTE[brushIdx].id;
+    if (id === TOOL_FIREWORK) { world.launchFirework(p.x, p.y); return; }
+    if (id === TOOL_VORTEX) { world.applyVortex(p.x, p.y, brushRadius); return; }
+    if (id === TOOL_BLASTER) { world.fireBlaster(p.x, p.y, brushRadius); return; }
+    world.paintCircle(p.x, p.y, brushRadius + (erase ? 2 : 0), id);
+  }
+
+  function applyBrushMove(prev, p, erase) {
+    const id = erase ? EMPTY : BRUSH_PALETTE[brushIdx].id;
+    if (id === TOOL_FIREWORK) { if (Math.random() < 0.22) world.launchFirework(p.x, p.y); return; }
+    if (id === TOOL_VORTEX) { world.applyVortex(p.x, p.y, brushRadius); return; }
+    if (id === TOOL_BLASTER) { world.fireBlaster(p.x, p.y, brushRadius); return; }
+    world.paintLine(prev.x, prev.y, p.x, p.y, brushRadius + (erase ? 2 : 0), id);
+  }
+
+  function toSim(e) {
+    const r = stage.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(SIM_W - 1, Math.floor((e.clientX - r.left) / r.width * SIM_W))),
+      y: Math.max(0, Math.min(SIM_H - 1, Math.floor((e.clientY - r.top) / r.height * SIM_H))),
+    };
+  }
+
+  stage.addEventListener("contextmenu", e => e.preventDefault());
+  stage.addEventListener("pointerdown", e => {
+    wakeAudioOnce();
+    stage.setPointerCapture(e.pointerId);
+    pointerDown = true;
+    pointerErase = e.button === 2;
+    const p = toSim(e);
+    pointerSim = p;
+    lastPaint = p;
+    applyBrushDown(p, pointerErase);
+  });
+  stage.addEventListener("pointermove", e => {
+    const p = toSim(e);
+    pointerSim = p;
+    if (!pointerDown) return;
+    const prev = lastPaint || p;
+    applyBrushMove(prev, p, pointerErase);
+    lastPaint = p;
+  });
+  const endPaint = () => { pointerDown = false; pointerErase = false; lastPaint = null; };
+  stage.addEventListener("pointerup", endPaint);
+  stage.addEventListener("pointercancel", endPaint);
+  stage.addEventListener("pointerleave", () => { if (!pointerDown) pointerSim = null; });
+  stage.addEventListener("wheel", e => {
+    e.preventDefault();
+    brushRadius = Math.max(1, Math.min(14, brushRadius + (e.deltaY < 0 ? 1 : -1)));
+    brushRange.value = brushRadius;
+    brushVal.textContent = brushRadius;
+  }, { passive: false });
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT") return;
+    const k = e.key.toLowerCase();
+    const match = BRUSH_PALETTE.findIndex(it => it.key === k);
+    if (match >= 0) { selectBrush(match); return; }
+    if (k === "tab") { e.preventDefault(); selectBrush(brushIdx + (e.shiftKey ? -1 : 1)); }
+    else if (k === "m") toggleAudio();
+    else if (k === "r") cycleWeather();
+    else if (k === "t") cycleTheme();
+    else if (k === "d") toggleDayCycle();
+    else if (k === "n") nextPreset();
+    else if (k === "l") { wakeAudioOnce(); world.strikeLightning(pointerSim ? pointerSim.x : null); }
+    else if (k === "e") { wakeAudioOnce(); world.spawnMeteor(pointerSim ? pointerSim.x : null); showToast("Incoming meteor!"); }
+    else if (k === "u") { wakeAudioOnce(); world.spawnMoondrop(pointerSim ? pointerSim.x : null); showToast("Moon falling from orbit!"); }
+    else if (k === "s") downloadPNG();
+    else if (k === "p" || k === " ") { e.preventDefault(); paused = !paused; syncButtons(); }
+    else if (k === ".") world.step();
+    else if (k === "c") { world.clear(); showToast("Cleared canvas"); }
+    else if (k === "k") saveScene();
+    else if (k === "o") loadScene();
+    else if (k === "h") helpModal.classList.toggle("open");
+    else if (k === "escape") helpModal.classList.remove("open");
+    else if (k === "[" || k === "-") { brushRadius = Math.max(1, brushRadius - 1); brushRange.value = brushRadius; brushVal.textContent = brushRadius; }
+    else if (k === "]" || k === "=" || k === "+") { brushRadius = Math.min(14, brushRadius + 1); brushRange.value = brushRadius; brushVal.textContent = brushRadius; }
+  });
+
+  // Main animation loop
+  syncButtons();
+  let fpsSmooth = 60, lastFrame = performance.now(), lastAudioTick = 0, lastStatTick = 0;
+
+  function loop(now) {
+    const dt = now - lastFrame;
+    lastFrame = now;
+    if (dt > 0) fpsSmooth = fpsSmooth * 0.9 + (1000 / dt) * 0.1;
+
+    if (dayCycle && !paused) {
+      dayPhase = (dayPhase + 0.0022) % 4;
+    }
+    if (pointerDown && !pointerErase && pointerSim) {
+      const curTool = BRUSH_PALETTE[brushIdx].id;
+      if (curTool === TOOL_VORTEX) world.applyVortex(pointerSim.x, pointerSim.y, brushRadius);
+      else if (curTool === TOOL_BLASTER) world.fireBlaster(pointerSim.x, pointerSim.y, brushRadius);
+    }
+
+    if (!paused) world.step();
+    renderFrame();
+
+    if (now - lastAudioTick > 110) {
+      lastAudioTick = now;
+      sound.updateAmbience(
+        { water: world.waterCount, fire: world.fireCount, lava: world.lavaCount, fireflies: world.fireflies.length },
+        world.weather,
+        world.wind,
+        curSky.nightChimes
+      );
+    }
+
+    if (now - lastStatTick > 260) {
+      lastStatTick = now;
+      statsEl.textContent = `${PRESET_NAMES[world.presetIdx]} · ${curSky.name}${dayCycle ? " (Auto)" : ""} · ${WEATHER_NAMES[world.weather]} · ${Math.round(fpsSmooth)} fps`;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
